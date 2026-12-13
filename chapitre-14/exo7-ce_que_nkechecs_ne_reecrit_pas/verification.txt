@@ -1,0 +1,11 @@
+commit : 00ae3c56e
+
+Les modules composés : NKCanvas, NKGui, NKWindow, NKEvent, NKAudio, NKContainers, NKCore, NKLogger (inclusions directes dans Applications/NkEchecs/src) ainsi que NKMath (inclus transitivement par NKCanvas et NKGui, utilise pour NkVec2f et math::NkCentrerDans).
+
+La commande : git grep -n 'RectContains\|DansRect' Applications/NkEchecs/src Kernel/Runtime/NKGui/src/NKGui/Core/NkGuiTypes.h
+
+Ce que j'ai comparé : j'ai compare cinq fonctions de Applications/NkEchecs/src/Echecs/NkEchecsEcran.cpp avec les modules inclus : MesurerW (ligne 26) face a renderer::NkTexteLargeur dans Kernel/Runtime/NKCanvas/src/NKCanvas/App/NkCanvasTexte.h:48, Texte (ligne 29) face a renderer::NkTexte (NkCanvasTexte.h:60), TexteDansBoite (ligne 33) face a renderer::NkTexteDansBoite (NkCanvasTexte.h:100), NkDansRect (ligne 38) face a nkgui::NkGuiRectContains dans Kernel/Runtime/NKGui/src/NKGui/Core/NkGuiTypes.h:413, et le centrage de la mise en page dans NkEchecsGeometrie::Calculer (ligne 215) face a math::NkCentrerDans de NKMath. Pour MesurerW, Texte et TexteDansBoite, la lecture du corps montre que ce sont de simples relais d'une ligne qui appellent directement NKCanvas/App/NkCanvasTexte.h ; de meme, Calculer appelle directement math::NkCentrerDans. En revanche, pour NkDansRect et nkgui::NkGuiRectContains, les types sont identiques (const NkRect &r et const NkVec2f &p / const NkVec2 &p, tous deux alias de math::NkVector2f dans Kernel/Foundation/NKMath/src/NKMath/NkVec.h:1648 et 1667), le retour est bool noexcept et les bornes semi-ouvertes sont identiques (p.x >= r.x, p.x < r.x + r.w, p.y >= r.y, p.y < r.y + r.h), alors que NkGuiTypes.h est deja inclus transitivement par NKGui/Core/NkGuiContext.h:12.
+
+Ce que NkEchecs réécrit : Applications/NkEchecs/src/Echecs/NkEchecsEcran.cpp:38 (NkDansRect) reecrit Kernel/Runtime/NKGui/src/NKGui/Core/NkGuiTypes.h:413 (nkgui::NkGuiRectContains).
+
+Mon verdict : TIENT_AVEC_RESERVE car NkEchecs delegue bien la fenetre, la boucle, le pointeur, la zone sure, le texte (via trois relais vers NkCanvasTexte.h), le centrage (NkCentrerDans) et l'audio aux modules du depot, mais il reecrit encore une petite fonction d'aide de test d'appartenance a un rectangle (NkDansRect) deja fournie a l'identique par NKGui (nkgui::NkGuiRectContains).

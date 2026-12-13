@@ -1,0 +1,16 @@
+commit : 00ae3c56e
+Minutes : 18
+
+Le fichier de projet : Applications/Gemcrush/GemCrush.jenga declare une application fenetree multiplateforme (Windows, Linux XLib/XCB/Wayland/headless, macOS, Android, iOS, HarmonyOS, Web) qui compile src/**.cpp et lie les modules Nkentseu (NKWindow, NKEvent, NKCanvas, NKGui, NKAudio, NKFont, NKMath, NKTime, NKLogger, NKMemory, NKContainers, NKCore, NKPlatform), sans dossier d'assets externe requis car le dessin est procedural et la police embarquee.
+
+Le main : Applications/Gemcrush/src/main.cpp (1192 lignes) fournit le point d'entree portable nkmain (NKWindow/NKMain.h), monte la fenetre, le backend NKCanvas/NKGui et l'audio, gere la machine a etats des ecrans (Menu, Map, Game) ainsi que les regles de victoire/defaite par objectifs et ressources, gere les options en ligne de commande (--backend=, --selftest, --capture=, --size=, --showcase) et porte un banc interne RunSelfTest().
+
+Les en-têtes : src/Gemcrush/ contient quatre en-tetes (NkGem.h, NkGemBoard.h, NkGemLevels.h, NkMatchFinder.h) qui definissent une gemme, le plateau, les niveaux/progression et la detection d'alignements, mais les #include de NkGemBoard.h montrent une dependance directe a NKWindow/Core/NkEvent.h et NKGui/Core/NkGuiDrawList.h (le plateau n'est donc pas completement isole de la fenetre et de l'interface). src/Gemcrush/Ui/ contient cinq en-tetes (NkGemTheme.h, NkGemArt.h, NkGemAudio.h, NkGemHud.h, NkGemScreens.h) qui separent la palette, le dessin procedural, les sons NKAudio, la mise en page responsive avec NkSafeArea et les ecrans hors partie.
+
+Les tests : il n'y a pas de dossier tests/ dedie, mais src/main.cpp contient RunSelfTest() lance par --selftest sans fenetre ni GPU, avec des cas positifs et negatifs sur le geste de glisse (au-dessus et sous le seuil, deux taps, diagonale), l'accord dessin/clic de la carte NkGemMapGeometry, le determinisme des niveaux NkMakeLevel et le calcul d'etoiles NkStarsFromSpend, plus une verification a la compilation (static_assert) et un mode --capture= pour l'inspection visuelle.
+
+Le rapport règles/glue : 2778 / 4145
+
+Ce que je sais : le depot range 2778 lignes dans src/Gemcrush hors Ui et 4145 lignes dans src/main.cpp et src/Gemcrush/Ui (soit environ 1,5 fois plus de glue que de regles). La separation entre regles et glue est partielle : NkGem, NkGemLevels et NkMatchFinder restent legers, tandis que NkGemBoard inclut NKWindow/Core/NkEvent.h et NKGui/Core/NkGuiDrawList.h et dessine lui-meme le plateau. La boucle principale, les ecrans et les regles de fin de niveau vivent dans src/main.cpp, et un banc autonome du geste existe deja via --selftest.
+
+Ce que j'ignore encore : je n'ai ouvert aucun .cpp autre que src/main.cpp. J'ignore donc comment NkMatchFinder.cpp detecte les alignements en L/T et les gemmes speciales, comment NkGemBoard.cpp gere la gravite, les cascades, les animations et le melange sur plateau bloque, comment NkGemLevels.cpp definit les niveaux et sauvegarde NkGemProgress sur disque, comment NkGemArt.cpp et NkGemAudio.cpp synthetisent les formes et les sons proceduraux, comment NkGemHud.cpp arbitre exactement les seuils portrait/paysage, et si --selftest passe sans echec a l'execution.
