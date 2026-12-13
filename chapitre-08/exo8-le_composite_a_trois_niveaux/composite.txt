@@ -1,0 +1,33 @@
+La hiérarchie :
+Trois niveaux construits dans composite.cpp (chaque niveau compose son transform par local.transform *= GetTransform(), les enfants etant passes par pointeur const NkDrawable*) :
+- Niveau 1 (mParent, NoeudComposite) : position (100, 50), rotation 0 deg, echelle (1, 1), origine (0, 0).
+- Niveau 2 (mMilieu, NoeudComposite, enfant de mParent) : position (200, 100), rotation 90 deg (NkAngle(90.0f)), echelle (1, 1), origine (0, 0).
+- Niveau 3 (enfants de mMilieu) : un NkSprite (mSprite, texture unie 32x32 jaune {255, 200, 0, 255}) place en (60, 20) et tourne de 30 deg (NkAngle(30.0f)), accompagne a la meme pose exacte (position (60, 20), rotation 30 deg) de deux sondes dessinables : SondeCorrecte (qui compose local.transform *= GetTransform()) et SondeCassee (qui jette states).
+
+Attendu :
+Formule de composition affine de NkTransformable (T = T_parent * T_milieu * T_feuille) appliquee a l'origine locale du sprite p0 = (0, 0) :
+1. Transformation par le niveau 3 (translation (60, 20), rotation 30 deg autour de (0, 0)) :
+   p3 = (60, 20).
+2. Transformation par le niveau 2 (rotation +90 deg : cos(90) = 0, sin(90) = 1, donc (x, y) -> (-y, x), puis translation (200, 100)) :
+   p2 = (200 + 60*0 - 20*1, 100 + 60*1 + 20*0) = (200 - 20, 100 + 60) = (180, 160).
+3. Transformation par le niveau 1 (translation (100, 50), rotation 0 deg) :
+   p1 = (100 + 180, 50 + 160) = (280, 210).
+Position attendue pour l'origine du sprite compose : (280, 210).
+Position attendue si la feuille jette l'etat recu du parent (T_feuille seule) : (60, 20).
+
+Mesuré :
+Execution de composite.cpp en Debug (-g -O0 -D_DEBUG, lance avec --capture=/tmp/s78_bins/capture.png --capture-frame=10) et en Release (-O2 -DNDEBUG) sous WSLg / OpenGL Mesa llvmpipe :
+
+Mesure Debug :
+sonde_composee : (280.0000, 210.0000)
+sonde_cassee : (60.0000, 20.0000)
+
+Mesure Release :
+sonde_composee : (280.0000, 210.0000)
+sonde_cassee : (60.0000, 20.0000)
+
+A propos de capture.png : l'execution avec --capture=/tmp/s78_bins/capture.png --capture-frame=10 sous le dorsal OpenGL de Linux/WSLg n'a pas cree le fichier capture.png (ls: cannot access '/tmp/s78_bins/capture.png': No such file or directory), ce qui correspond a la limite documentee dans include/NKCanvas/Renderer/Targets/NkRenderWindow.h:123 ("Readback specifique au backend (DX11 ; autres a venir)"). Les deux sondes restent donc la mesure directe et exacte : la sonde composee donne (280.0000, 210.0000) en Debug comme en Release, soit un ecart nul par rapport a l'attendu (280, 210).
+
+Le défaut :
+La seconde sonde (SondeCassee), qui imite l'ancien defaut de NkSprite::Draw en ignorant states et en utilisant seulement son propre GetTransform(), mesure (60.0000, 20.0000) au lieu de (280.0000, 210.0000), soit une erreur de (-220, -190) pixels.
+Ce test aurait attrape le defaut immediatement : des qu'un sprite est place dans une hierarchie non triviale (positions non nulles et rotation 90 deg au niveau intermediaire), jeter l'etat recu annule a la fois les translations des deux parents et la rotation de 90 deg du niveau milieu. Une simple comparaison entre la position mesuree (60, 20) et la position calculee (280, 210) detecte la panne automatiquement sans meme regarder l'ecran.

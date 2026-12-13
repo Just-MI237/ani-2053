@@ -1,0 +1,32 @@
+Virtuelles pures :
+Dans include/NKCanvas/Renderer/Core/NkIRenderer2D.h (kit Canvas du 2026-10-13 07:59), la classe NkIRenderer2D declare exactement 30 methodes virtuelles pures (= 0;) et 16 methodes virtuelles avec corps (15 methodes normales avec corps par defaut, plus le destructeur virtuel ~NkIRenderer2D() = default a la ligne 48).
+
+Methode 1 (lecture manuelle de class NkIRenderer2D, lignes 46-286) :
+Les 30 virtuelles pures sont : Initialize (52), Shutdown (53), IsValid (54), Begin (59), End (60), IsInFrame (66), Flush (70), Clear (73), SetView (87), GetView (88), GetDefaultView (89), SetViewport (102), GetViewport (103), SetBlendMode (168), GetBlendMode (169), Draw(NkSprite) (179), Draw(NkText) (182), DrawPoint (185), DrawLine (187), DrawRect (190), DrawFilledRect (193), DrawCircle (195), DrawFilledCircle (199), DrawTriangle (202), DrawFilledTriangle (205), DrawVertices (236), GetStats (280), ResetStats (281), MapPixelToCoords (284), MapCoordsToPixel (285).
+Les 15 virtuelles avec corps (hors destructeur ligne 48) sont : ResetView (92), IsViewCustom (97), SetResizePolicy (114), GetResizePolicy (119), GetDesignSize (124), OnResize (133), SetClip (149), PopClip (153), ResetClip (156), HasClip (159), GetClip (163), Draw(NkIDrawable2D) (174), DrawRectOutline (211), DrawCircleOutline (222), DrawTexturedRect (243).
+
+Methode 2 (verification automatique) :
+1. grep -n "= 0;" include/NKCanvas/Renderer/Core/NkIRenderer2D.h trouve 32 lignes, dont 2 faux positifs a ecarter : la ligne 40 appartient a la classe precedente NkIDrawable2D (pas NkIRenderer2D), et la ligne 253 est la boucle for (int i = 0; i < 4; ++i) dans DrawTexturedRect. Reste 32 - 2 = 30 virtuelles pures.
+2. Un script Python bornant le parcours entre "class NkIRenderer2D {" (ligne 46) et "};" (ligne 286) confirme exactement 30 virtuelles pures et 16 virtuelles non pures (destructeur compris).
+
+Dorsaux :
+Inventaire des fichiers *Renderer2D.h sous include/NKCanvas/Backend/ (6 dorsaux au total, et non 5 comme l'affirme le commentaire date de NkIRenderer2D.h:14-18 qui oublie Metal) :
+1. include/NKCanvas/Backend/DirectX/NkDX11Renderer2D.h (NkDX11Renderer2D)
+2. include/NKCanvas/Backend/DirectX/NkDX12Renderer2D.h (NkDX12Renderer2D)
+3. include/NKCanvas/Backend/Metal/NkMetalRenderer2D.h (NkMetalRenderer2D)
+4. include/NKCanvas/Backend/OpenGL/NkOpenGLRenderer2D.h (NkOpenGLRenderer2D)
+5. include/NKCanvas/Backend/Software/NkSoftwareRenderer2D.h (NkSoftwareRenderer2D)
+6. include/NKCanvas/Backend/Vulkan/NkVulkanRenderer2D.h (NkVulkanRenderer2D)
+
+Ce que chacun écrit :
+Aucun des six dorsaux n'herite directement de NkIRenderer2D : tous heritent de la classe intermediaire NkBatchRenderer2D (include/NKCanvas/Renderer/Batch/NkBatchRenderer2D.h), qui factorise deja la mise en lots CPU, les primitives 2D, la camera, la pile de clip et les stats. Compte des methodes marquees override (destructeur compris) dans chaque en-tete :
+- NkDX11Renderer2D (mere : NkBatchRenderer2D) : 9 methodes (~NkDX11Renderer2D, Initialize, Shutdown, IsValid, Clear, BeginBackend, EndBackend, SubmitBatches, UploadProjection).
+- NkDX12Renderer2D (mere : NkBatchRenderer2D) : 9 methodes (les memes 9).
+- NkMetalRenderer2D (mere : NkBatchRenderer2D) : 10 methodes (les memes 9 + ApplyScissor).
+- NkOpenGLRenderer2D (mere : NkBatchRenderer2D) : 10 methodes (les memes 9 + ApplyScissor).
+- NkSoftwareRenderer2D (mere : NkBatchRenderer2D) : 10 methodes (les memes 9 + Draw(const NkSprite&)).
+- NkVulkanRenderer2D (mere : NkBatchRenderer2D) : 9 methodes dans la vraie branche #if NKENTSEU_HAS_VULKAN_HEADERS (lignes 24-62) ; la branche de secours #else (lignes 156-181, stub quand les en-tetes Vulkan manquent) ne redefinit que 6 methodes (Initialize, Shutdown, IsValid, Clear, SubmitBatches, UploadProjection).
+
+Le coût :
+A ne regarder que NkIRenderer2D.h, ajouter un septieme dorsal semblerait couter 30 methodes virtuelles pures a implementer (voire 45 si on redefinissait aussi les methodes de clip, vue et contours).
+En realite, grace a NkBatchRenderer2D (qui absorbe toutes les primitives Draw*, la gestion de vue, de politique de redimensionnement, de statistiques et de batching), un nouveau dorsal concret ne coute que 8 a 10 methodes a ecrire : les 4 methodes de cycle de vie/effacement (Initialize, Shutdown, IsValid, Clear), les 4 crochets de lot (BeginBackend, EndBackend, SubmitBatches, UploadProjection), plus le destructeur et eventuellement ApplyScissor si l'API gere le scissor GPU. C'est trois fois moins que le chiffre brut de l'interface.

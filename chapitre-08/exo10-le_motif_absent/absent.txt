@@ -1,0 +1,33 @@
+L'endroit :
+Deux fichiers d'en-tete du kit Canvas (2026-10-13 07:59) consomment exactement la meme structure NkGuiDrawList et repetent la meme logique de parcours, de rognage (clipRect), de resolution de texture par texId et le meme switch a six cas sur NkGuiBlend :
+1. include/NKCanvas/UI/NkGuiCanvasBackend.h (lignes 267-343) :
+   - boucle sur dl.cmds (ligne 267) ;
+   - test de decoupe const bool hasClip = (dc.clipRect.w < 1.0e8f && dc.clipRect.h < 1.0e8f); puis bornage contre fbW/fbH (lignes 272-284) ;
+   - switch (dc.blend) sur les 6 modes Multiply, Screen, Darken, Lighten, PlusLighter, default/Alpha (lignes 305-324) ;
+   - recherche lineaire de dc.texId dans deux tables de textures mFonts et mImages (lignes 330-343).
+2. include/NKGui/Core/NkGuiDrawListRaster.h (lignes 118-147 et 218-257) :
+   - meme boucle sur dl.cmds (ligne 118) ;
+   - exactement le meme test magique if (c.clipRect.w < 1.0e8f && c.clipRect.h < 1.0e8f) puis bornage contre mW/mH (lignes 123-133) ;
+   - meme recherche de c.texId quand c.type == NkGuiDrawCmdType::TexturedTriangles (lignes 134-139 et Texture() lignes 163-168) ;
+   - meme switch (mode) sur les 6 memes valeurs de NkGuiBlend dans Melanger (lignes 222-257).
+
+C'est bien un deuxieme cas reel : tant que seul NkGuiCanvasBackend existait pour rendre une NkGuiDrawList sur GPU, aucun motif partage n'etait necessaire. Avec l'arrivee du second consommateur NkGuiDrawListRaster (rasterisation logicielle pour export PNG et tests hors ecran), les deux classes dupliquent la convention interne du clip infini (1.0e8f), la gestion des textures par texId et le decodage des commandes, sans contrat commun.
+
+Le motif :
+Une combinaison Stratégie / Patron de méthode (ou une petite interface de cible NkIGuiRenderSink partagee dans NKGui, pilotee par un parcourant unique NkGuiDrawListWalker).
+Concretement :
+- Le patron de methode (dans NKGui) parcourt dl.cmds une seule fois, ignore les commandes vides, calcule et borne le rectangle de clip contre (fbW, fbH) en eliminant la constante magique 1.0e8f dupliquee, et appelle un crochet virtuel (ou une strategie) pour chaque commande valide avec un clip deja borne, le mode NkGuiBlend et le texId.
+- Les deux adaptateurs concrets (NkGuiCanvasBackend cote NKCanvas et NkGuiDrawListRaster cote NKGui) n'implementent plus que la partie specifique a leur cible (soumission GPU NkIRenderer2D d'un cote, rasterisation de triangles CPU de l'autre).
+L'ajout futur d'un troisieme pont (par exemple un export SVG ou un backend RHI direct) beneficierait automatiquement des memes regles de decoupe et de filtrage sans risquer de diverger.
+
+Le coût :
+Fichiers a creer ou modifier :
+1. Creer un petit en-tete dans NKGui (ex. include/NKGui/Core/NkGuiDrawListWalker.h) definissant l'interface de sink et la boucle commune (~60 lignes).
+2. Modifier include/NKGui/Core/NkGuiDrawListRaster.h pour deleguer le parcours et le bornage du clip a ce parcourant.
+3. Modifier include/NKCanvas/UI/NkGuiCanvasBackend.h pour faire de meme dans Submit() (tout en conservant sa conversion de sommets et son re-basage d'indices propres a NkIRenderer2D).
+4. Recompiler et tester les applications clientes de NKGui/NKCanvas (dont NKUIDesign et NkRef).
+
+Ce qui risque de casser ou de couter plus cher :
+- Le releve de performance NK_PHASES dans NkGuiCanvasBackend.h (lignes 218-364) chronometre finement chaque etape interne de la boucle (rebasage, pilote, ressources, balayage) : deplacer la boucle dans un patron commun peut casser ou compliquer cette instrumentation.
+- Une interface virtuelle appelee par commande pourrait ajouter un leger cout d'indirection si la liste comporte des milliers de petites commandes (evitable avec un patron template statique plutot qu'un appel virtuel).
+- Si l'interface impose une signature trop rigide sur les textures (UploadFontGray8/UploadImageRGBA vs PoserTexture non possedant), on risque de forcer une copie de pixels inutile cote rasteriseur logiciel.

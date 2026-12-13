@@ -1,0 +1,16 @@
+Le long : include/NKMath/NkFunctions.h (2115 lignes, compte par wc -l dans le kit Canvas du 2026-10-13 07:59)
+
+Le difficile : include/NKCanvas/Renderer/Batch/NkBatchRenderer2D.h (219 lignes, compte par wc -l dans le meme kit)
+
+Ce qu'ils gardent :
+- include/NKMath/NkFunctions.h (2115 lignes) ne garde AUCUN etat mutable. Il contient uniquement des constantes mathematiques et physiques immuables (constexpr) et des fonctions scalaires pures inline/templates (trigonometrie, arrondis, bornage, interpolation, puissances) dont le resultat depend exclusivement de leurs arguments. Aucune variable globale mutable, aucun membre de classe, aucun effet de bord d'une fonction sur une autre.
+- include/NKCanvas/Renderer/Batch/NkBatchRenderer2D.h (219 lignes) garde dix-sept donnees membres mutables regroupees en fin de classe (lignes 183-215) : les trois tampons de lot (mVertices, mIndices, mGroups), la camera et sa politique (mCurrentView, mDefaultView, mViewport, mViewIsCustom, mResizePolicy, mDesignSize), l'etat de rendu courant (mBlendMode, mStats, mInFrame), la pile de decoupe (mClipStack, mClipRect, mHasClip), ainsi que mCurrentTexture et mScratchPoly en prive.
+Ces donnees changent depuis de nombreux endroits a la fois :
+  1. plus de vingt-cinq methodes publiques de NkBatchRenderer2D (Begin, End, Flush, SetView, ResetView, SetViewInternal, SetViewport, SetResizePolicy, OnResize, SetClip, PopClip, ResetClip, SetBlendMode, ResetStats et les onze methodes Draw*) ;
+  2. quatorze des dix-sept membres sont declares protected, donc directement modifiables par les six classes derivees de dorsaux (NkOpenGLRenderer2D, NkVulkanRenderer2D, NkDX11Renderer2D, NkDX12Renderer2D, NkMetalRenderer2D, NkSoftwareRenderer2D) ;
+  3. des couplages indirects lient ces champs entre eux : SetViewInternal existe justement pour modifier mCurrentView sans basculer mViewIsCustom ; SetClip, PopClip et ResetClip declenchent un Flush implicite qui vide mVertices/mIndices/mGroups et appelle ApplyScissor puis SubmitBatches ; OnResize recalcule mCurrentView et mViewport selon mResizePolicy, mDesignSize et mViewIsCustom.
+
+L'écart :
+Le critere qui explique la difficulte est le nombre d'etats mutables conserves et le nombre d'endroits d'ou ils peuvent etre modifies en meme temps.
+NkFunctions.h se lit facilement malgre sa taille parce qu'on peut ouvrir n'importe quelle fonction a la ligne 1400 et la comprendre isolee, sans rien savoir des 2000 autres lignes : rien n'y persiste entre deux appels.
+A l'inverse, NkBatchRenderer2D.h resiste malgre sa brievete parce que comprendre un seul appel comme SetClip ou OnResize oblige a garder en tete les invariants croises de dix-sept champs mutables (mInFrame, mViewIsCustom, mClipStack, mGroups, mCurrentTexture), leurs effets de bord cachés (Flush automatique) et le fait que six sous-classes ont acces direct en ecriture aux quatorze membres protected.

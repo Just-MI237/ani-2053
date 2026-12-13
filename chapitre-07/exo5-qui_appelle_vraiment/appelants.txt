@@ -1,0 +1,51 @@
+Par le texte :
+Commande lancee a la racine du kit Canvas (~/Kits/Canvas) et sur appelants.cpp :
+grep -rn "\.Draw(" include/NKCanvas/ chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp
+
+Sortie brute (28 lignes) :
+include/NKCanvas/Renderer/Targets/NkRenderTarget.h:20://     target.Draw(sprite);
+include/NKCanvas/Renderer/Targets/NkRenderTarget.h:26://     target.Draw(va);
+include/NKCanvas/Renderer/Targets/NkRenderTarget.h:110:				/// est responsable de l'appel a target.Draw(vertices, …).
+include/NKCanvas/Renderer/Targets/NkRenderTarget.h:112:					drawable.Draw(*this, states);
+include/NKCanvas/Renderer/Targets/NkRenderWindow.h:29://       target.Draw(sprite);
+include/NKCanvas/Renderer/Targets/NkRenderTexture.h:14://       rt.Draw(scene);                          // dessin offscreen
+include/NKCanvas/Renderer/Shapes/NkCircleShape.h:12://   target.Draw(c);
+include/NKCanvas/Renderer/Shapes/NkRectangleShape.h:14://   target.Draw(r);
+include/NKCanvas/Renderer/Shapes/NkLineShape.h:11://   target.Draw(ln);
+include/NKCanvas/Renderer/Shapes/NkConvexShape.h:17://   target.Draw(pentagon);
+include/NKCanvas/Renderer/Core/NkRenderStates.h:18://   target.Draw(va, states);
+include/NKCanvas/Renderer/Core/NkVertexArray.h:15://   target.Draw(va, states);    // (drawable une fois A.3 livre)
+include/NKCanvas/Renderer/Core/NkDrawable.h:14://              concretes (target.Draw(vertices, count, primitive, states))
+include/NKCanvas/Renderer/Core/NkDrawable.h:26://       target.Draw(mVertices, 4, NkPrimitiveType::NK_TRIANGLE_STRIP, local);
+include/NKCanvas/Renderer/Core/NkTransformable.h:30://           target.Draw(mVertices, states);
+include/NKCanvas/Renderer/Core/NkRenderer2D.h:28://   r.Draw(sprite);                              // NkDrawable nouveau style
+include/NKCanvas/Renderer/Core/NkRenderer2D.h:29://   r.Draw(spriteOld);                           // NkIDrawable2D compat
+include/NKCanvas/Renderer/Core/NkRenderer2D.h:193:						drawable.Draw(*mTarget, states);
+include/NKCanvas/Renderer/Core/NkIRenderer2D.h:175:					drawable.Draw(*this);
+include/NKCanvas/Renderer/Resources/NkMaterial.h:20://   defauts), puis l'attache aux draws via target.Draw(drawable, material.States()).
+include/NKCanvas/Renderer/Resources/NkMaterial.h:28://     est utilise via target.Draw(drawable, mat.States()).
+include/NKCanvas/Renderer/Resources/NkMaterial.h:46://   target.Draw(flameSprite, fireMat.States());
+include/NKCanvas/Renderer/Resources/NkMaterial.h:196:				/// Retourne un NkRenderStates pret a passer a target.Draw(drawable, mat.States()).
+include/NKCanvas/Renderer/Resources/NkFont.h:11://   renderer.Draw(label);
+include/NKCanvas/Renderer/Resources/NkSprite.h:9://      surcharge pour chacune des deux interfaces, `target.Draw(sprite)` etait
+include/NKCanvas/Renderer/Resources/NkShader.h:58://     target.Draw(sprite, st);
+chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp:27:            target.Draw(sommets, 4u, NkPrimitiveType::NK_LINES, states);
+chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp:42:            target.Draw(mCroix);
+
+Par la pile :
+Geste sous gdb 12.1 sur appelants_dbg (compile en Debug avec clang++ -std=c++17 -g -O0 -Wall -Wextra -Werror) :
+gdb -batch -ex "b CroixDrawable::Draw" -ex "run" -ex "bt" -ex "kill" /tmp/s78_bins/appelants_dbg
+
+Pile d'appels brute au premier arret :
+#0  CroixDrawable::Draw (this=0x7fffffffe1e8, target=..., states=...) at /home/justmaxit/ani-2053/chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp:21
+#1  0x0000555555584ea6 in nkentseu::renderer::NkRenderTarget::Draw (this=0x555555d94330, drawable=..., states=...) at /home/justmaxit/Projets/Nkentseu/Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Targets/NkRenderTarget.h:112
+#2  0x00005555555844cf in AppAppelants::OnRender (this=0x7fffffffdc98, target=...) at /home/justmaxit/ani-2053/chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp:42
+#3  0x000055555558579b in nkentseu::renderer::NkCanvasApp::Execute (this=0x7fffffffdc98, state=...) at Kernel/Runtime/NKCanvas/src/NKCanvas/App/NkCanvasApp.cpp:223
+#4  0x0000555555582f42 in nkentseu::renderer::NkCanvasApp::Run<AppAppelants> (state=...) at /home/justmaxit/Projets/Nkentseu/Kernel/Runtime/NKCanvas/src/NKCanvas/App/NkCanvasApp.h:204
+#5  0x0000555555582975 in nkmain (state=...) at /home/justmaxit/ani-2053/chapitre-07/exo5-qui_appelle_vraiment/appelants.cpp:55
+#6  0x00005555555828c4 in main (argc=1, argv=0x7fffffffe428) at /home/justmaxit/Projets/Nkentseu/Kernel/Runtime/NKWindow/src/NKWindow/EntryPoints/NkXLib.h:40
+
+Les différences :
+1. Le polymorphisme (virtuelle) : dans la recherche textuelle, rien ne cite CroixDrawable::Draw. L'appelant reel (#1, NkRenderTarget.h:112) ecrit drawable.Draw(*this, states) sur une reference de classe de base const NkDrawable&. Une recherche sur le nom de la classe concrete CroixDrawable ne trouverait jamais cet appel.
+2. Les faux positifs des commentaires et des homonymes : sur les 28 lignes trouvees par grep, 23 sont des commentaires de documentation (exemples target.Draw(...)), 1 est un appel sur une autre interface (NkIRenderer2D.h:175, qui concerne l'ancienne NkIDrawable2D), 1 est une surcharge de facade non empruntee ici (NkRenderer2D.h:193), et 1 est l'appel interne aux sommets bruts dans appelants.cpp:27. Seules 2 lignes sur 28 (appelants.cpp:42 et NkRenderTarget.h:112) font vraiment partie du chemin execute.
+3. Le code compile de la bibliotheque : la pile revele les cadres #3 (NkCanvasApp::Execute dans NkCanvasApp.cpp:223, compile dans NKCanvas.a), #4 (NkCanvasApp::Run), #5 (nkmain) et #6 (main dans NkXLib.h:40), qui expliquent comment OnRender est appele par la boucle de la coquille. La recherche textuelle sur Draw( dans les en-tetes ne montre aucun de ces cadres.

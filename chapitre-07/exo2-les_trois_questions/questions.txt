@@ -1,0 +1,27 @@
+Ce qu'il possède :
+En lisant directement la section private en bas de include/NKCanvas/Renderer/Core/NkTransformable.h (lignes 218-227), la classe declare huit champs, mais elle ne possede reellement que quatre donnees d'etat :
+- mPosition (NkVec2f, defaut {0, 0}) : translation dans le monde ;
+- mRotation (float32, defaut 0) : angle en radians ;
+- mScale (NkVec2f, defaut {1, 1}) : facteurs d'echelle ;
+- mOrigin (NkVec2f, defaut {0, 0}) : pivot local.
+Je mets a part les quatre autres champs (mCachedTransform, mCachedInverse, mDirty, mInverseDirty), tous declares mutable : ce ne sont pas des donnees d'etat independantes mais un cache paresseux recalcule a la demande a partir des quatre vraies donnees pour garder GetTransform() et GetInverseTransform() const.
+
+Qui l'appelle :
+Commande lancee : grep -rn "NkTransformable" include/ (kit Canvas du 2026-10-13 07:59).
+Usages reels dans le code (heritage et inclusion) :
+- include/NKCanvas/Renderer/Shapes/NkShape.h (lignes 30 et 40 : class NkShape : public NkTransformable, public NkDrawable) ;
+- include/NKCanvas/Renderer/Resources/NkSprite.h (lignes 28, 40 et 112 : NkSprite et NkText heritent tous deux de NkTransformable et NkDrawable).
+Simples mentions en commentaire (pas des appels ni des heritages directs) :
+- include/NKCanvas/Renderer/Shapes/NkRectangleShape.h (ligne 6) ;
+- include/NKCanvas/Renderer/Shapes/NkLineShape.h (ligne 16) ;
+- include/NKCanvas/Renderer/Core/NkDrawable.h (lignes 18 et 50).
+
+Ce qu'il promet :
+A partir des seuls noms des methodes publiques (lignes 44-210), NkTransformable promet :
+- de fixer la position, la rotation (via le type math::NkAngle qui porte son unite), l'echelle et le pivot local (SetPosition, SetRotation, SetScale, SetOrigin, avec surcharges couple de flottants ou NkVec2f) ;
+- de relire ces quatre proprietes (GetPosition, GetRotation, GetScale, GetOrigin) ;
+- de les modifier incrementalement (Move, Rotate, Scale) ;
+- de fournir la matrice affine 2D combinee et son inverse (GetTransform, GetInverseTransform), tout en restant copiable et deplacable avec destructeur virtuel.
+
+Ce que je n'ai pas lu :
+Je n'ai pas eu besoin de lire les corps des methodes de calcul trigonométrique de GetTransform() ni de GetInverseTransform(), ni d'ouvrir NkTransform.h, NkAngle.h, NkMath.h ou le code compile de NkShape, NkSprite et NkText dans NKCanvas.lib. Les huit membres en bas de fichier, le grep dans include/ et la liste des signatures publiques ont suffi.

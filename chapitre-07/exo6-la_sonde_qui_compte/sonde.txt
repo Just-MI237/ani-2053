@@ -1,0 +1,29 @@
+Plafond 60 :
+Lancement 1 (Config().imagesParSeconde = 60, ligne de journal active dans OnRender) :
+plafond=60 journal=1 passages=591 duree=10.004144 s
+Soit une cadence moyenne mesuree de 59.08 images par seconde.
+
+Sans plafond :
+Lancement 2 (Config().imagesParSeconde = 0, ligne de journal active dans OnRender) :
+plafond=0 journal=1 passages=10241 duree=10.000134 s
+Soit une cadence moyenne mesuree de 1024.1 images par seconde.
+
+Sans la ligne :
+Lancement 3 (Config().imagesParSeconde = 60, sans ligne de journal) :
+plafond=60 journal=0 passages=592 duree=10.007832 s
+Soit 59.15 images par seconde.
+
+Lancement 4 (Config().imagesParSeconde = 0, sans ligne de journal) :
+plafond=0 journal=0 passages=9725 duree=10.001065 s
+Soit 972.4 images par seconde.
+
+Les écarts :
+Machine et ecran : Windows (Intel(R) Iris(R) Plus Graphics, 1920x1080, frequence d'ecran relevee par Win32_VideoController : 60 Hz) ; execution sous WSL2 Ubuntu / WSLg avec le dorsal OpenGL Mesa llvmpipe (LLVM 15.0.7, OpenGL 4.5).
+
+1. Ecart par rapport a ce que la boucle promet :
+- Avec imagesParSeconde = 60, la boucle promet 60 images par seconde, soit 600 passages en 10 secondes. Les deux mesures donnent 591 passages (avec journal, ecart -9 passages, soit -1.5 pour cent) et 592 passages (sans journal, ecart -8 passages, soit -1.3 pour cent). Cet ecart leger vient de la granularite du sommeil (Sleep / CadencerTrame) qui depasse d'une fraction de milliseconde les 16.667 ms vises par image (environ 16.92 ms moyens).
+- Avec imagesParSeconde = 0 (sans plafond), la boucle tourne librement sans attendre la frequence de l'ecran (60 Hz) : elle atteint 10241 passages avec journal et 9725 passages sans journal en 10 secondes (environ 1000 images par seconde, ~1 ms par image). Sous WSLg avec Mesa llvmpipe, la presentation OpenGL ne bloque pas sur le VSync 60 Hz de l'ecran Windows.
+
+2. Effet de la ligne de journal sur la mesure :
+- Au plafond 60 : 591 passages avec journal contre 592 sans journal (ecart de 1 passage sur 10 secondes, soit 0.17 pour cent). La sonde ne perturbe pas la cadence plafonnee car le budget de 16.67 ms par image absorbe largement le cout d'un fprintf + fflush vers le cache de page Linux (/tmp).
+- Sans plafond : 10241 passages avec journal contre 9725 sans journal (ecart de -516 passages, soit environ 5 pour cent dans le sens oppose a un ralentissement). Cet ecart releve de la variabilite naturelle d'ordonnancement CPU du rendu logiciel llvmpipe d'un lancement a l'autre : ici le cout de la ligne de journal ecrite dans un fichier en cache RAM reste inferieur au bruit d'execution (~1 ms par trame llvmpipe). En revanche, ecrire sur une console lente ou un disque synchronise (fsync) couterait beaucoup plus et fausserait directement la mesure sans plafond.

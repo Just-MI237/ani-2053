@@ -1,0 +1,37 @@
+Le premier pont :
+Fichier : include/NKCanvas/UI/NkGuiCanvasBackend.h:26 (classe NkGuiCanvasBackend, header-only dans le kit Canvas du 2026-10-13 07:59).
+Methodes publiques (4 methodes plus le destructeur ligne 28) :
+- Init(NkIRenderer2D *renderer) (ligne 38) : memorise le pointeur vers le renderer 2D cible ;
+- UploadFontGray8(uint32 texId, const uint8 *gray, int32 w, int32 h) (ligne 45) : convertit un atlas de police 1 canal en RGBA blanc+alpha et le televerse dans une NkTexture associee a texId ;
+- UploadImageRGBA(uint32 texId, const uint8 *rgba, int32 w, int32 h) (ligne 98) : cree ou met a jour une NkTexture RGBA associee a texId ;
+- Submit(const NkGuiDrawList &dl, uint32 fbW, uint32 fbH) (ligne 213) : recoit une NkGuiDrawList (sommets dl.vtx, indices dl.idx, commandes dl.cmds) et la taille du framebuffer.
+Ce qu'il fait de chaque commande : il convertit tous les NkGuiVertex en NkVertex2D (position, uv, couleur decompressee RGBA), puis parcourt chaque NkGuiDrawCmd : applique le rectangle de decoupe via mRenderer->SetClip (si clipRect < 1e8), traduit le mode de melange dc.blend via un switch vers mRenderer->SetBlendMode, resout la NkTexture par dc.texId dans mFonts ou mImages, re-base les indices de la commande sur leur plage [lo..hi], et appelle mRenderer->DrawVertices.
+
+Le second pont :
+Pour dessiner exactement la meme interface dans un fichier image (par exemple PNG) sans fenetre ni GPU et sans rien modifier a NKGui, il faut un second adaptateur qui consomme la meme NkGuiDrawList et rasterise chaque triangle sur un tampon memoire RGBA8 (largeur * hauteur * 4 octets) que l'on peut ensuite enregistrer via NkImage::SavePNG.
+Ce second pont ne connait aucune fenetre ni aucun widget NKGui : il n'a besoin que des sommets, indices, commandes et tampons de textures (atlas de police 1 canal et images 4 canaux) deja produits par NKGui.
+
+Combien de méthodes :
+Cinq methodes publiques suffisent pour couvrir tout le cycle de vie sans surplus :
+1. Init(w, h) : allouer le tampon cible RGBA8 de taille w sur h ;
+2. Clear(couleur) : remplir le fond avant le dessin ;
+3. RegisterTexture(texId, pixels, w, h, canaux) : enregistrer une police alpha8 (1 canal) ou une image RGBA8 (4 canaux) sous son texId ;
+4. Submit(dl) : parcourir les commandes de la NkGuiDrawList, appliquer clipRect, melanger chaque pixel des triangles selon dc.blend et echantillonner la texture associee ;
+5. Pixels() (ou Save(chemin)) : exposer le tampon RGBA8 final pour le lire ou l'ecrire en fichier image.
+
+Les données :
+Les seules donnees necessaires en entree sont :
+- la NkGuiDrawList (tableaux vtx, idx et cmds, ou chaque commande porte type, idxOffset, idxCount, clipRect, blend et texId) ;
+- les dimensions cibles (largeur, hauteur) ;
+- les tampons bruts des textures referencees (pointeur pixels, largeur, hauteur, nombre de canaux 1 ou 4, indexes par texId).
+En interne, le pont ne garde qu'un vecteur de pixels RGBA8 (w * h * 4 octets) et la table des textures enregistrees.
+
+Dans le kit :
+Ce second pont existe deja dans le kit Canvas : include/NKGui/Core/NkGuiDrawListRaster.h (ligne 62, classe NkGuiDrawListRaster), cree pour permettre a NkUIDesign d'exporter une page en PNG sans fenetre ni GPU.
+Comparaison avec ma description :
+- Ressemblances exactes : meme entree (const NkGuiDrawList &dl), meme cible memoire RGBA8 interne (mPx), meme enregistrement unifie des textures 1 canal et 4 canaux (PoserTexture(id, px, w, h, canaux) ligne 91), meme parcours par commande avec decoupe clipRect et les 6 modes de NkGuiBlend, et pas de modification de NKGui ni de dependance a NKCanvas.
+- Differences constatees dans NkGuiDrawListRaster.h :
+  1. Il vit directement dans NKGui (namespace nkentseu::nkgui) et non dans NKCanvas, car il n'a besoin que de NkGuiDrawList et NkVector.
+  2. Il n'ecrit pas lui-meme le fichier PNG (pour ne pas tirer NKImage dans l'en-tete) : il expose Pixels(), Largeur(), Hauteur() et Pixel(x, y) (lignes 151-159) pour laisser l'appelant sauver ou tester un pixel.
+  3. Ses textures sont referencees sans copie (pointeur non possedant, commentaire ligne 44), et Rasteriser(dl) (ligne 116) renvoie un uint32 comptant les commandes texturees dont le texId etait inconnu au lieu de retourner void.
+  4. Il expose 8 methodes publiques (Init, Effacer, PoserTexture, Rasteriser, Largeur, Hauteur, Pixels, Pixel) au lieu de 5, avec des accesseurs pratiques pour les tests sans fichier.

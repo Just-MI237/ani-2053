@@ -1,0 +1,19 @@
+Module : NKStream
+
+D'après le projet :
+Sa ligne dans KIT_DEPENDS de Canvas.jenga est : ['NKContainers', 'NKCore', 'NKFileSystem', 'NKLogger', 'NKMemory', 'NKPlatform', 'NKThreading'].
+Ce module lit et ecrit des flux d'octets ou de texte sur le disque (NKFileSystem) en s'appuyant sur les conteneurs maison (NKContainers), la memoire (NKMemory) et la journalisation (NKLogger).
+La presence de NKThreading laisse penser qu'il propose des flux proteges contre les acces concurrents ou asynchrones.
+En revanche, il ne dessine rien (pas de NKCanvas, NKImage, NKFont, NKGui), n'ouvre aucune fenetre (pas de NKWindow ni NKEvent), ne fait aucun reseau (pas de NKNetwork) et ne joue aucun son ni video (pas de NKAudio ni NKMedia).
+Il ne fait meme pas de calcul geometrique ni de mesure du temps (pas de NKMath ni NKTime).
+
+Après l'en-tête :
+Chemin ouvert : include/NKStream/NkStream.h (dans le kit Canvas du 2026-10-13 07:59, 605 en-tetes).
+L'en-tete declare une enumeration Encoding (NK_SYSTEM_DEFAULT, NK_UTF8, NK_UTF16_LE, NK_UTF16_BE) et une classe abstraite NkStream contenant des modes d'ouverture (NK_READ_MODE, NK_WRITE_MODE, NK_APPEND_MODE, NK_BINARY_MODE, NK_TEXT_MODE), des methodes virtuelles pures de lecture/ecriture brute (Open, Close, IsOpen, ReadRaw, WriteRaw, Seek, Tell, Size, IsEOF), deux patrons types Read<T>/Write<T> et les accesseurs SetEncoding/GetEncoding.
+Le dossier include/NKStream/ contient aussi des derivations concretes : NkFileStream.h, NkBinaryStream.h, NkConsoleStream.h et NKIResource.h.
+De maniere inattendue, NkStream.h inclut directement les en-tetes systeme <windows.h> sous Windows et <fcntl.h>, <unistd.h>, <sys/stat.h> ailleurs.
+
+Mes erreurs :
+1. J'avais suppose a partir de NKThreading que NkStream proposait des flux asynchrones ou une synchronisation visible dans son API : en fait NkStream.h n'expose aucun verrou ni operation asynchrone ; la dependance NKThreading vient des dependances transitives ou internes de NKLogger/NKFileSystem.
+2. Je n'avais pas devine l'existence d'une gestion d'encodage texte (UTF-8, UTF-16 LE/BE) ni d'un flux console (NkConsoleStream.h) : les seules dependances ne laissaient pas prevoir cette repartition entre flux fichier, binaire et console.
+3. Je n'avais pas prevu que l'en-tete public NkStream.h inclurait directement <windows.h> ou <unistd.h> alors que NKFileSystem figurait dans ses dependances pour encapsuler le systeme.

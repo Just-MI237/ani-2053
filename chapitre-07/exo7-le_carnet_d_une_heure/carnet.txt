@@ -1,0 +1,29 @@
+Question :
+Ou est decidee la taille maximale d'un lot de sommets (batch) dans NKCanvas, comment est-elle appliquee et quels effets a-t-elle sur l'interface utilisateur ?
+Date : 2026-12-13, de 22h00 a 23h00 (kit Canvas du 2026-10-13 07:59).
+
+Les endroits :
+- include/NKCanvas/Renderer/Batch/NkBatchRenderer2D.h : classe NkBatchRenderer2D (constantes kMaxVertices et kMaxIndices, methode Flush, methode protegee SubmitBatches) et structure NkBatchGroup.
+- include/NKCanvas/Renderer/Core/NkIRenderer2D.h : classe NkIRenderer2D (methodes DrawVertices, Flush, SetClip, PopClip, ResetClip).
+- include/NKCanvas/UI/NkGuiCanvasBackend.h : classe NkGuiCanvasBackend (methode Submit et decoupage des indices par commande).
+- include/NKCanvas/Backend/OpenGL/NkOpenGLRenderer2D.h : classe NkOpenGLRenderer2D (methode SubmitBatches).
+- include/NKCanvas/Backend/DirectX/NkDX11Renderer2D.h : classe NkDX11Renderer2D (methode SubmitBatches).
+- include/NKCanvas/Backend/DirectX/NkDX12Renderer2D.h : classe NkDX12Renderer2D (methode SubmitBatches).
+- include/NKCanvas/Backend/Vulkan/NkVulkanRenderer2D.h : classe NkVulkanRenderer2D (methode SubmitBatches).
+- include/NKCanvas/Backend/Metal/NkMetalRenderer2D.h : classe NkMetalRenderer2D (methode SubmitBatches).
+- include/NKCanvas/Backend/Software/NkSoftwareRenderer2D.h : classe NkSoftwareRenderer2D (methode SubmitBatches).
+
+Les surprises :
+- La limite n'est pas fixee dans chaque dorsal GPU mais centralisee dans une classe mere intermediaire commune, NkBatchRenderer2D, que tous les six dorsaux heritent.
+- La constante kMaxVertices vaut 262144 (et kMaxIndices en depend par le ratio 6/4, soit 393216 indices), ce qui represente environ 5 Mo GPU. Le commentaire long juste au-dessus apprend que l'ancienne valeur de 65536 a deja provoque un vrai debordement memoire (crash memcpy hors du buffer GPU) sur une interface d'editeur dense contenant plus de 65536 sommets entre deux decoupes de clip.
+- Un changement de rectangle de clip (SetClip ou PopClip) force un Flush immediat du lot courant avant meme d'atteindre kMaxVertices, parce que le scissor GPU s'applique globalement a tout le lot soumis par SubmitBatches.
+- NkGuiCanvasBackend ne soumet pas toute la liste de sommets d'un coup : il re-base chaque commande sur son propre sous-ensemble de sommets [lo..hi] pour ne jamais saturer kMaxVertices.
+
+Les questions ouvertes :
+- [2026-12-13] Que fait exactement NkBatchRenderer2D::DrawVertices dans NKCanvas.lib si un seul appel depasse a lui seul 262144 sommets : decoupe-t-il l'appel en plusieurs Flush ou tronque-t-il ? (Les .cpp ne sont pas dans le kit.)
+- [2026-12-13] Les dorsaux Vulkan et Metal allouent-ils aussi leurs buffers GPU a exactement kMaxVertices, alors que le commentaire de NkBatchRenderer2D ne cite explicitement que DX11, DX12 et GL ?
+- [2026-12-13] Le re-basage par commande dans NkGuiCanvasBackend::Submit provoque-t-il encore des reallocations de mIdxTmp quand la fenetre s'agrandit, malgre le releve NK_PHASES ?
+
+Les mensonges :
+- Dans include/NKCanvas/Renderer/Batch/NkBatchRenderer2D.h : le bloc de commentaire d'en-tete dit que chaque dorsal (en n'en citant que cinq, oubliant Metal) implemente UploadBatch, SubmitBatch, BeginBatch et EndBatch. Or la classe elle-meme declare BeginBackend, EndBackend, SubmitBatches, UploadProjection et ApplyScissor : aucun des quatre noms du commentaire n'existe dans le code.
+- Dans include/NKCanvas/UI/NkGuiCanvasBackend.h : le commentaire au-dessus du re-basage d'indices indique encore que kMaxVertices vaut 65536, alors que NkBatchRenderer2D definit kMaxVertices a 262144.

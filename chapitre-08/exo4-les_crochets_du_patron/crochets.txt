@@ -1,0 +1,65 @@
+Les crochets :
+Tous les crochets virtuels proteges de include/NKCanvas/App/NkCanvasApp.h (kit Canvas du 2026-10-13 07:59), avec leur numero de ligne et la promesse de leur commentaire :
+1. OnCommandLine (ligne 249) : appele avant toute creation de fenetre ; si une valeur est rendue, le programme s'arrete avec ce code de sortie.
+2. OnInit (ligne 255) : fenetre et cible de rendu existent ; rendre false abandonne l'execution.
+3. OnUpdate (ligne 259) : mise a jour logique a chaque image avec deltaTime plafonne.
+4. OnRender (ligne 262) : rendu de l'image sur target (apres Clear et avant Display).
+5. OnShutdown (ligne 265) : nettoyage a l'arret, en sortie de boucle.
+6. OnEvent (ligne 270) : flux brut d'evenements ; rendre true consomme l'evenement et arrete la chaine.
+7. OnPointer (ligne 277) : geste unifie souris et doigt, derive de OnEvent.
+8. OnKeyPress (ligne 282) : appui sur une touche clavier, derive de OnEvent.
+9. OnLayout (ligne 291) : taille, zone sure et densite ont change ; promis au moins une fois avant la premiere trame.
+10. OnCloseRequested (ligne 314) : demande de fermeture (croix, Alt+F4) ; defaut true (ferme), false refuse la fermeture.
+11. OnPause (ligne 321) : l'application part en arriere-plan ou perd le focus.
+12. OnResume (ligne 323) : l'application revient au premier plan.
+
+L'ordre mesuré :
+Journal brut releve par crochets_dbg (sans toucher a la fenetre, arret par Quit() a l'image 4, OpenGL Mesa llvmpipe sous WSLg) :
+1 OnCommandLine image=0 time=0.000000
+2 OnLayout image=0 time=0.000000 (480x320)
+3 OnInit image=0 time=0.000000
+4 OnEvent image=0 time=0.000000
+5 OnEvent image=0 time=0.000000
+6 OnEvent image=0 time=0.000000
+7 OnEvent image=0 time=0.000000
+8 OnEvent image=0 time=0.000000
+9 OnEvent image=0 time=0.000000
+10 OnEvent image=0 time=0.000000
+11 OnEvent image=0 time=0.000000
+12 OnEvent image=0 time=0.000000
+13 OnEvent image=0 time=0.000000
+14 OnEvent image=0 time=0.000000
+15 OnPointer image=0 time=0.000000
+16 OnUpdate image=1 time=0.000001
+17 OnRender image=1 time=0.000001
+18 OnUpdate image=2 time=0.016843
+19 OnRender image=2 time=0.016843
+20 OnUpdate image=3 time=0.033624
+21 OnRender image=3 time=0.033624
+22 OnUpdate image=4 time=0.050449
+23 OnRender image=4 time=0.050449
+24 OnShutdown image=4 time=0.050449
+
+Les surprises :
+1. OnLayout (appel 2) est appele AVANT OnInit (appel 3) : on aurait suppose que OnInit est le premier crochet apres la creation de la fenetre et que OnLayout arrive apres. Cet ordre choisi par la classe de base garantit que Layout() est deja renseigne (480x320) quand OnInit s'execute, mais cela surprend si OnInit cree des objets que OnLayout suppose deja initialises.
+2. Onze appels a OnEvent (appels 4 a 14) et un appel a OnPointer (appel 15) arrivent des image=0 et time=0.000000, avant le tout premier OnUpdate, alors que personne n'a touche la souris ni le clavier : la creation et l'affichage de la fenetre sous X11/WSLg emettent immediatement des evenements d'apparition, de focus et de position initiale du pointeur que PumpEvents depile avant la premiere trame.
+3. Quatre crochets n'apparaissent pas dans le journal (OnCloseRequested, OnKeyPress, OnPause, OnResume) : on pourrait croire a un oubli, mais aucun n'avait de raison de se declencher puisque l'arret est demande par Quit() (qui contourne OnCloseRequested, reserve a la fermeture demandee par l'utilisateur/le systeme), aucune touche n'a ete pressee, et la fenetre n'a jamais ete mise en arriere-plan.
+
+Debug et Release :
+Construction de crochets.cpp en Debug (-g -O0 -D_DEBUG) puis en Release (-O2 -DNDEBUG) contre les bibliotheques Linux disponibles du moteur (Build/Lib/Debug-Linux/*.a).
+Journal Release releve :
+1 OnCommandLine image=0 time=0.000000
+2 OnLayout image=0 time=0.000000 (480x320)
+3 OnInit image=0 time=0.000000
+4..14 OnEvent image=0 time=0.000000 (11 appels)
+15 OnPointer image=0 time=0.000000
+16 OnUpdate image=1 time=0.000001
+17 OnRender image=1 time=0.000001
+18 OnUpdate image=2 time=0.016826
+19 OnRender image=2 time=0.016826
+20 OnUpdate image=3 time=0.033705
+21 OnRender image=3 time=0.033705
+22 OnUpdate image=4 time=0.050557
+23 OnRender image=4 time=0.050557
+24 OnShutdown image=4 time=0.050557
+L'ordre des 24 appels est strictement identique entre Debug et Release, et les horodatages restent espaces d'environ 16.8 ms (0.050449 s en Debug contre 0.050557 s en Release a l'image 4) parce que la cadence plafonnee a 60 images par seconde domine le temps d'une trame vide.

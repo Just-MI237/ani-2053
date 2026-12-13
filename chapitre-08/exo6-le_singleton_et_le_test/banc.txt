@@ -1,0 +1,36 @@
+Tester la version directe :
+La fonction directe est : bool DoitSauterDirect(bool auSol) { return auSol && NkInput.IsKeyDown(NkKey::NK_SPACE); }.
+Pour tester ses quatre cas (au sol + espace enfonce, au sol + espace relache, en l'air + espace enfonce, en l'air + espace relache), il faudrait :
+- initialiser tout le sous-systeme fenetre et evenements (NkWESystem / NkWindow) afin que NkInput ne pointe plus sur l'etat muet par defaut ;
+- ouvrir une vraie fenetre graphique devant l'utilisateur (impossible en integration continue sans ecran) ;
+- injecter ou simuler de vrais evenements clavier systeme (ou demander a un humain d'appuyer puis relacher la barre d'espace pendant le test), tout en evitant que le focus de la fenetre change.
+Cela coute cher en temps, en dependances graphiques et en fiabilite : un test qui exige une fenetre et un clavier reel ne tourne pas en quelques millisecondes et reste fragile.
+
+La version testable :
+J'ai extrait la lecture du singleton hors de la regle metier en passant l'etat de la touche en parametre booleen :
+bool DoitSauterTestable(bool auSol, bool espaceEnfonce) { return auSol && espaceEnfonce; }.
+La regle metier est strictement identique, mais la fonction ne lit plus NkInput : l'appelant dans la boucle de jeu lui passe NkInput.IsKeyDown(NkKey::NK_SPACE), et le banc de test lui passe directement true ou false pour couvrir les quatre cas instantanement et sans fenetre.
+
+Le banc :
+Execution de banc.cpp compile en Debug (-g -O0 -D_DEBUG) puis en Release (-O2 -DNDEBUG) :
+
+Sortie Debug (code de sortie : 0) :
+TEST au_sol_espace_enfonce : attendu=1 obtenu=1 -> OK
+TEST au_sol_espace_relache : attendu=0 obtenu=0 -> OK
+TEST en_air_espace_enfonce : attendu=0 obtenu=0 -> OK
+TEST en_air_espace_relache : attendu=0 obtenu=0 -> OK
+DIRECT au_sol=1 sans_fenetre : rendu=0
+DIRECT au_sol=0 sans_fenetre : rendu=0
+echecs : 0
+
+Sortie Release (code de sortie : 0) :
+TEST au_sol_espace_enfonce : attendu=1 obtenu=1 -> OK
+TEST au_sol_espace_relache : attendu=0 obtenu=0 -> OK
+TEST en_air_espace_enfonce : attendu=0 obtenu=0 -> OK
+TEST en_air_espace_relache : attendu=0 obtenu=0 -> OK
+DIRECT au_sol=1 sans_fenetre : rendu=0
+DIRECT au_sol=0 sans_fenetre : rendu=0
+echecs : 0
+
+Sans fenêtre :
+Dans OnCommandLine, aucune fenetre n'a encore ete creee et NkWESystem n'a pas encore injecte l'etat clavier dans le singleton NkInput. La version directe DoitSauterDirect(true) a donc rendu 0 (false) en Debug comme en Release, et DoitSauterDirect(false) a aussi rendu 0. Comme le documente include/NKEvent/NkEventDispatcher.h (lignes 414-415 : "Les pointeurs internes sont nullptr jusqu'a injection par NkSystem. Fallback vers dummy state si non initialise : retourne valeurs par defaut"), NkInput.IsKeyDown(NkKey::NK_SPACE) renvoie toujours false sans fenetre. On ne peut donc jamais tester le cas ou la barre d'espace est enfoncee avec la version directe dans un banc sans fenetre.

@@ -1,0 +1,51 @@
+Stratégie :
+include/NKCanvas/Renderer/Core/NkIRenderer2D.h:46
+class NkIRenderer2D {
+(et ligne 73 : virtual void Clear(const NkColor2D &color = NkColor2D::Black) = 0;)
+Les six dorsaux de include/NKCanvas/Backend/ (OpenGL, Vulkan, DX11, DX12, Metal, Software) sont autant de strategies de rendu interchangeables derriere cette interface unique ; leurs corps sont dans NKCanvas.lib.
+
+Fabrique :
+include/NKCanvas/Renderer/Core/NkRenderer2DFactory.h:36
+static NkIRenderer2D *Create(NkIGraphicsContext *ctx);
+(avec sa symetrique ligne 41 : static void Destroy(NkIRenderer2D *renderer);)
+Cree le dorsal concret adapte au contexte sans exposer aucune classe concrete dans son en-tete ; le corps du switch de creation vit dans NKCanvas.lib.
+
+Façade :
+include/NKCanvas/Renderer/Targets/NkRenderTarget.h:48
+class NkRenderTarget {
+(et sa mise en oeuvre fenetree include/NKCanvas/Renderer/Targets/NkRenderWindow.h:49 : class NkRenderWindow : public NkRenderTarget {)
+Cache derriere Clear, Draw et Display un contexte graphique, une fabrique, un renderer 2D, un lot de sommets et une projection.
+
+Patron de méthode :
+include/NKCanvas/App/NkCanvasApp.h:179
+class NkCanvasApp {
+(et ses crochets proteges lignes 249-324 : OnCommandLine, OnInit, OnUpdate, OnRender, OnShutdown, OnEvent, OnPointer, OnKeyPress, OnLayout, OnCloseRequested, OnPause, OnResume, appeles par Execute ligne 371 dans NKCanvas.lib ; le meme motif existe aussi dans NkBatchRenderer2D.h:158-180 avec BeginBackend, EndBackend, SubmitBatches et UploadProjection.)
+
+Observateur :
+include/NKEvent/NkEventDispatcher.h:121
+template <typename T> bool Dispatch(NkEventHandler<T> handler) {
+(ainsi que l'abonnement par callbacks dans include/NKEvent/NkEventSystem.h et include/NKWindow/Core/NkEventSystem.h:479 : void DispatchToCallbacks(NkEvent *ev, NkWindowId winId);)
+Permet a plusieurs parties de reagir a un evenement sans que l'emetteur ne les connaisse ; un gestionnaire qui renvoie true marque l'evenement consomme (ligne 133 : mEvent->MarkHandled();).
+
+Singleton :
+include/NKEvent/NkEventDispatcher.h:417
+inline NkInputQuery NkInput;
+Instance globale unique accessible partout (sans etat propre : elle interroge le systeme d'entrees injecte, avec repli sur des valeurs par defaut). Note : include/NKWindow/Core/NkWESystem.h:68 (static NkWESystem &Instance();) et include/NKLogger/NkRegistry.h:39 (static NkRegistry &Instance();) sont d'autres singletons du kit, cette fois avec etat.
+
+Adaptateur :
+include/NKCanvas/UI/NkGuiCanvasBackend.h:26
+class NkGuiCanvasBackend {
+(ligne 213 : void Submit(const nkentseu::nkgui::NkGuiDrawList &dl, nkentseu::uint32 fbW, nkentseu::uint32 fbH) {)
+Traduit les listes de commandes de dessin produites par NKGui (NkGuiDrawList) en appels a NkIRenderer2D de NKCanvas (SetClip, SetBlendMode, DrawVertices), afin que NKGui n'ait pas a connaitre NKCanvas.
+
+Composite :
+include/NKCanvas/Renderer/Core/NkDrawable.h:51
+virtual void Draw(NkRenderTarget &target, const NkRenderStates &states) const = 0;
+Un objet dessinable et un groupe d'objets dessinables partagent la meme signature Draw(target, states) et composent les transformations de parent en enfant (montre en commentaire dans NkDrawable.h:22-26 : local.transform *= GetTransform(); ; le code concret de NkSprite::Draw est compile dans NKCanvas.lib).
+
+Commande :
+Absent du kit Canvas (2026-10-13 07:59).
+Ou elle manque : il n'existe dans include/ aucune interface de commande reifiee portant Execute() et Undo() avec une pile d'historique pour annuler, retablir ou rejouer des actions utilisateur (par exemple dans NKGui ou NKCanvas pour un editeur ou une planche de dessin).
+Ce qui s'en approche le plus dans le kit :
+- include/NKGui/Doc/NkGuiCommandes.h (lignes 1-80) associe des entrees de menu/raccourcis a des pointeurs de fonction C++ (ex. RegisterCommand mentionne en commentaire ligne 12), mais sans objet commande encapsulant ses donnees ni methode Undo/Redo ;
+- include/NKGui/Core/NkGuiDrawList.h:64 (NkGuiDrawList et ses NkGuiDrawCmd) enregistre une liste de commandes de dessin passives a rejouer par un backend, mais ce sont des donnees de rendu GPU, pas des actions metier annulables.

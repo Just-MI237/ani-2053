@@ -1,0 +1,51 @@
+Publiques :
+Regle de comptage dans include/NKCanvas/Renderer/Targets/NkRenderTarget.h (kit Canvas du 2026-10-13 07:59) : chaque surcharge est comptee separement comme une methode publique distincte (y compris les surcharges const/non-const et les methodes non virtuelles), et je compte a part le destructeur virtuel ~NkRenderTarget() (ligne 50).
+Total : 24 methodes publiques (25 en incluant le destructeur virtuel ~NkRenderTarget() ligne 50) :
+1. Clear (ligne 55, virtuelle pure)
+2. Display (ligne 59, virtuelle pure)
+3. SetView (ligne 63, virtuelle pure)
+4. GetView (ligne 64, virtuelle pure)
+5. GetDefaultView (ligne 65, virtuelle pure)
+6. ResetView (ligne 69, virtuelle avec corps)
+7. IsViewCustom (ligne 74, virtuelle avec corps)
+8. SetViewport (ligne 80, virtuelle pure)
+9. GetViewport (ligne 81, virtuelle pure)
+10. SetResizePolicy (ligne 90, virtuelle avec corps)
+11. GetResizePolicy (ligne 95, virtuelle avec corps)
+12. GetDesignSize (ligne 99, virtuelle avec corps)
+13. GetSize (ligne 105, virtuelle pure)
+14. Draw(const NkDrawable&, const NkRenderStates&) (ligne 111, non virtuelle)
+15. Draw(const NkVertexArray&, const NkRenderStates&) (ligne 116, non virtuelle)
+16. Draw(const NkVertex*, uint32, NkPrimitiveType, const NkRenderStates&) (ligne 121, virtuelle pure)
+17. Draw(const NkIDrawable2D&) (ligne 129, non virtuelle)
+18. MapPixelToCoords (ligne 133, virtuelle pure)
+19. MapCoordsToPixel (ligne 134, virtuelle pure)
+20. GetRenderer() (ligne 138, non-const, virtuelle pure)
+21. GetRenderer() const (ligne 139, const, virtuelle pure)
+22. GetRenderer2D() (ligne 143, non-const, virtuelle pure)
+23. GetRenderer2D() const (ligne 144, const, virtuelle pure)
+24. Capture (ligne 152, virtuelle avec corps)
+
+Utiles :
+Methodes utilisees par mes programmes de ces deux sprints (appelants.cpp, sonde.cpp, crochets.cpp, composite.cpp) directement ou par la boucle de NkCanvasApp (Clear, OnRender, Display, --capture) : 6 methodes sur 24 :
+1. Clear (appelee par la boucle de NkCanvasApp avant OnRender)
+2. Display (appelee par la boucle de NkCanvasApp apres OnRender)
+3. Draw(const NkDrawable&, const NkRenderStates&) (appelants.cpp:42, composite.cpp:43 et 146)
+4. Draw(const NkVertex*, uint32, NkPrimitiveType, const NkRenderStates&) (appelants.cpp:27 et en interne par NkSprite::Draw)
+5. GetRenderer() non-const (composite.cpp:119 pour creer la texture unie via Target().GetRenderer())
+6. Capture (declenchee par l'option --capture=capture.png dans composite.cpp via NkCanvasApp)
+
+Les autres :
+18 methodes publiques sur 24 ne sont pas utilisees par mes programmes simples ; chacune repond a un besoin specifique :
+- Camera / vue (5 methodes) : SetView, GetView, GetDefaultView, ResetView, IsViewCustom : piloter une camera 2D (zoom, deplacement, retour au suivi automatique de la fenetre).
+- Viewport (2 methodes) : SetViewport, GetViewport : restreindre le rendu a une sous-region pixel (ecran scinde, minimap).
+- Politique de redimensionnement (3 methodes) : SetResizePolicy, GetResizePolicy, GetDesignSize : choisir comment la scene reagit au redimensionnement (bandes noires, rognage, echelle entiere).
+- Dimensions (1 methode) : GetSize : lire la taille actuelle de la cible en pixels.
+- Conversion de coordonnees (2 methodes) : MapPixelToCoords, MapCoordsToPixel : convertir un clic souris en coordonnees monde et inversement.
+- Raccourci de dessin (1 methode) : Draw(const NkVertexArray&, ...) : eviter de deplier pointeur et taille pour un tableau de sommets.
+- Trappes d'acces au niveau inferieur (3 autres methodes en plus de GetRenderer() non-const) : GetRenderer() const, GetRenderer2D(), GetRenderer2D() const : acceder directement au dorsal bas niveau NkIRenderer2D ou a la facade NkRenderer2D (besoins avances ou interop).
+- Methode explicitement dite PROVISOIRE par son propre commentaire (1 methode) : Draw(const NkIDrawable2D&) (lignes 126-129 : "Compat : un drawable ancien style... Sera retire quand NkSprite/NkText auront migre vers NkDrawable (etape A.8)"). Alors que NkSprite.h:5 indique que cette migration a deja eu lieu le 2026-09-05, la surcharge provisoire reste exposee dans la facade.
+
+Le rapport :
+Rapport : 6 methodes utiles sur 24 publiques, soit exactement 1 sur 4 (25 pour cent utilisees, 75 pour cent restantes, soit un rapport de 3 methodes non utilisees pour 1 utilisee).
+La facade tient encore partiellement sa promesse pour le cas courant (un programme simple n'a vraiment besoin que de Clear, Draw et Display), mais les chiffres montrent qu'elle a deja beaucoup grossi : elle expose a la fois des reglages de redimensionnement, quatre trappes d'acces aux couches internes (GetRenderer / GetRenderer2D en const et non-const), la capture d'ecran, et meme une surcharge de compatibilite provisoire (Draw(NkIDrawable2D)) jamais retiree apres la fin de sa transition.

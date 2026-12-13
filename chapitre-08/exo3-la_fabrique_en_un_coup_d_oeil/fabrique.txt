@@ -1,0 +1,27 @@
+Recherche :
+Commande lancee a la racine du kit Canvas (2026-10-13 07:59) :
+grep -rn "NkOpenGLRenderer2D" include/
+Resultat : 13 lignes trouvees au total, reparties dans 5 fichiers (dont 1 fichier dans son propre dossier Backend/OpenGL/ et 4 fichiers hors de son dossier).
+
+Hors de son dossier :
+1. include/NKGui/Core/NkGuiDrawListRaster.h:35
+//      OpenGL (`NkOpenGLRenderer2D::SetBlendMode`) : Screen ONE /
+Nature : commentaire (note de conception expliquant la correspondance des facteurs de melange).
+
+2. include/NKCanvas/Renderer/Core/NkRenderer2D.h:19
+//   NkSoftwareRenderer2D / NkOpenGLRenderer2D / NkVulkanRenderer2D / NkDX11Renderer2D / NkDX12Renderer2D
+Nature : commentaire (en-tete descriptif listant des dorsaux).
+
+3. include/NKCanvas/Renderer/Core/NkIRenderer2D.h:15
+//   Backends/OpenGL/NkOpenGLRenderer2D
+Nature : commentaire (en-tete descriptif de l'interface).
+
+4. include/NKCanvas/Renderer/Resources/NkTextureBackend.h:22 (et lignes 24, 25, 26, 27, 28)
+// EXEMPLE D'ENREGISTREMENT (OpenGL, en fin de NkOpenGLRenderer2D::Initialize)
+//       &NkOpenGLRenderer2D::CreateGLTexture, ...
+Nature : commentaire (bloc d'exemple documentant l'enregistrement des fonctions de texture).
+
+Aucun autre fichier dans tout include/ (et notamment include/NKCanvas/Renderer/Core/NkRenderer2DFactory.h, qui ne nomme aucun dorsal concret dans ses 51 lignes) ne mentionne NkOpenGLRenderer2D.
+
+Conclusion :
+Hors de son propre dossier Backend/OpenGL/NkOpenGLRenderer2D.h, la classe concrete NkOpenGLRenderer2D n'apparait dans ZERO ligne de code dans les 605 en-tetes du kit : les quatre fichiers trouves ne contiennent que des commentaires. Meme l'en-tete de la fabrique (NkRenderer2DFactory.h) ne connait que l'interface abstraite NkIRenderer2D et l'enumeration NkGraphicsApi. Le choix de la classe concrete et l'inclusion des dorsaux restent entierement enfermes dans l'unite compilee de la fabrique (NkRenderer2DFactory.cpp dans NKCanvas.lib). La fabrique remplit donc exactement son role : isoler la creation des classes concretes en un seul endroit.

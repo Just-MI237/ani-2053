@@ -1,0 +1,22 @@
+Module : NKAudio
+
+Après le projet :
+Ce que j'ai lu : la ligne NKAudio dans KIT_DEPENDS de Canvas.jenga (kit Canvas du 2026-10-13 07:59) :
+"NKAudio": ['NKContainers', 'NKCore', 'NKFileSystem', 'NKImage', 'NKLogger', 'NKMath', 'NKMedia', 'NKMemory', 'NKPlatform', 'NKStream', 'NKThreading'].
+Estimation apres la premiere porte seule :
+NKAudio est un moteur sonore qui charge des fichiers audio depuis le disque (NKFileSystem, NKStream) et s'appuie sur NKMedia pour decoder des conteneurs ou flux media, avec un fil de mixage ou de streaming dedie (NKThreading) et du calcul numerique ou spatial 3D (NKMath). Il ne depend ni de NKWindow, ni de NKEvent, ni de NKCanvas, ni de NKGui, donc il n'ouvre aucune fenetre et ne dessine pas d'interface graphique. En revanche, la presence de NKImage dans ses dependances laisse penser qu'il manipule peut-etre des pochettes d'album ou des spectrogrammes, ou qu'il herite d'une dependance de NKMedia.
+
+Après un programme :
+Ce que j'ai lu : le bloc d'en-tete descriptif de include/NKAudio/NkAudio.h (lignes 1-60) et les commentaires d'usage des en-tetes voisins dans include/NKAudio/ (NkAudioEffects.h), qui decrivent le fonctionnement vise : un moteur audio sans STL (AudioEngine) pilote par des backends (IAudioBackend), avec une frequence par defaut de 48000 Hz, 2 canaux stereo, une FFT par defaut de 2048 echantillons, la vitesse du son a 343 m/s pour l'effet Doppler, des bus (NkAudioBus), des sources et un auditeur 3D (AudioSource3D, AudioListener3D) et une chaine d'effets temps reel (IAudioEffect, DistortionEffect, ChorusEffect, etc.).
+Estimation apres la deuxieme porte :
+NKAudio ne se limite pas a jouer des sons simples : c'est une couche complete de mixage temps reel a 48 kHz orientee jeu et outil audio, incluant spatialisation 3D avec effet Doppler, effets DSP (distorsion, chorus, filtrage), bus de mixage et analyse frequentielle (FFT). L'absence de toute mention d'image confirme que NKImage n'est probablement pas au coeur de l'API publique.
+
+Après les en-têtes :
+Ce que j'ai lu : la liste des fichiers sous include/NKAudio/ (NkAudio.h, NkAudioApi.h, NkAudioBackends.h, NkAudioBus.h, NkAudioCapture.h, NkAudioEffects.h, NkAudioExport.h, NkDenoiser.h, NkHrtfDataset.h, ainsi que les sous-dossiers Codecs/ et Streaming/) et les declarations principales dans NkAudio.h et NkAudioEffects.h.
+Estimation apres la troisieme porte :
+En plus du moteur de lecture, des bus, de la spatialisation 3D et des effets, le module couvre cinq blocs que je n'avais pas encore vus : la capture micro/entree audio (NkAudioCapture.h), l'export vers fichier (NkAudioExport.h), la reduction de bruit (NkDenoiser.h), la spatialisation binaurale par jeu de donnees HRTF (NkHrtfDataset.h), et ses propres sous-dossiers de codecs (Codecs/) et de lecture en flux (Streaming/). Les fonctions publiques montrent aussi l'usage de NkAtomic, NkFunction et NkAllocator sans aucune STL, et aucune classe publique de NKAudio.h ne prend de NkImage.
+
+L'écart :
+- La porte 1 (Canvas.jenga) a donne immediatement les frontieres externes exactes (aucune dependance a NKWindow, NKCanvas, NKGui ou NKNetwork), mais m'a trompe sur NKImage : sa presence dans KIT_DEPENDS vient du graphe transitif via NKMedia et non d'une fonctionnalite d'image dans NKAudio.
+- La porte 2 (en-tete descriptif et constantes d'usage) a corrige la vision "simple lecteur de fichiers" en revelant la spatialisation 3D (Doppler, 343 m/s), les bus de mixage, la FFT et les effets DSP, tout en ne montrant encore que la partie lecture/effets.
+- La porte 3 (inventaire et lecture des en-tetes de include/NKAudio/) a complete l'etendue reelle du module en decouvrant la capture audio, l'export, le debruiteur (NkDenoiser), le HRTF binaural et les sous-modules Codecs/ et Streaming/. Chaque porte a apporte un niveau d'information different que la precedente ne pouvait pas donner.

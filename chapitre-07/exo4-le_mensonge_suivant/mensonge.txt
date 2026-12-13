@@ -1,0 +1,31 @@
+Le commentaire :
+Dans include/NKCanvas/Renderer/Core/NkRenderer2DFactory.h (lignes 13-16, exemple d'usage en tete du fichier dans le kit Canvas du 2026-10-13 07:59) :
+//   r2d->Begin();
+//     r2d->DrawFilledRect({100,100,200,50}, NkColor2D::Red);
+//     r2d->DrawSprite(sprite);
+//     r2d->DrawText(label);
+//   r2d->End();
+
+Ce commentaire affirme que NkIRenderer2D (type de r2d retourne par NkRenderer2DFactory::Create a la ligne 7) expose des methodes nommees DrawSprite(sprite) et DrawText(label).
+
+Le code :
+Dans include/NKCanvas/Renderer/Core/NkIRenderer2D.h (lignes 178-183) :
+// Sprites (textured quads with transform)
+virtual void Draw(const NkSprite &sprite) = 0;
+
+// Text
+virtual void Draw(const NkText &text) = 0;
+
+L'interface NkIRenderer2D ne declare ni DrawSprite ni DrawText : les deux methodes sont des surcharges nommees Draw(const NkSprite&) et Draw(const NkText&). Un code qui recopie l'exemple de NkRenderer2DFactory.h ne compile pas.
+
+La preuve :
+Commande lancee a la racine du kit Canvas (~/Kits/Canvas) :
+grep -rn "DrawSprite\|DrawText(" include/NKCanvas/
+Sortie brute obtenue :
+include/NKCanvas/Renderer/Core/NkRenderer2DFactory.h:14://     r2d->DrawSprite(sprite);
+include/NKCanvas/Renderer/Core/NkRenderer2DFactory.h:15://     r2d->DrawText(label);
+
+Aucune declaration ni definition de DrawSprite ou DrawText n'existe dans tout include/NKCanvas/. Les deux seules occurrences sont ces deux lignes commentees dans NkRenderer2DFactory.h.
+
+Ce qu'il dit de son auteur :
+Celui qui a ecrit l'exemple en tete de NkRenderer2DFactory.h a probablement ecrit ce bloc tot dans le developpement, a un moment ou les methodes portaient des noms distincts (DrawSprite, DrawText) avant d'etre uniformisees en surcharges de Draw(...) dans NkIRenderer2D.h (comme le montre aussi le style SFML adopte dans NkIRenderer2D.h). Quand l'interface a ete renommee, le compilateur a force la mise a jour de tous les appels reels dans le code, mais rien n'a verifie le bloc de commentaire de NkRenderer2DFactory.h, qui est reste fige sur l'ancien nommage.

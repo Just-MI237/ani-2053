@@ -1,0 +1,20 @@
+Les sauts :
+1. include/NKCanvas/App/NkCanvasApp.h (ligne 256) : virtual void OnRender(NkRenderWindow &target). On y voit le type exact du parametre target : c'est une reference sur NkRenderWindow, et le commentaire d'en-tete confirme que la coquille appelle deja Clear avant OnRender.
+2. include/NKCanvas/Renderer/Targets/NkRenderTarget.h (ligne 55) : virtual void Clear(const NkColor2D &color = NkColor2D::Black) = 0;. NkRenderTarget definit le contrat abstrait : vider le framebuffer avec la couleur indiquee (noir par defaut).
+3. include/NKCanvas/Renderer/Targets/NkRenderWindow.h (ligne 77) : void Clear(const NkColor2D &color = NkColor2D::Black) override;. NkRenderWindow herite publiquement de NkRenderTarget (ligne 49) et redefinit Clear, mais seule la declaration est presente dans l'en-tete ; la classe detient un membre prive memory::NkUniquePtr<NkIRenderer2D> mRenderer (ligne 183) et un booleen mFrameOpen (ligne 185).
+4. include/NKCanvas/Renderer/Core/NkIRenderer2D.h (ligne 73) : virtual void Clear(const NkColor2D &color = NkColor2D::Black) = 0;. Interface de strategie vers laquelle un renderer 2D redirige l'effacement, redefinie dans les six dorsaux sous include/NKCanvas/Backend/ (NkSoftwareRenderer2D.h:27, NkOpenGLRenderer2D.h:30, NkVulkanRenderer2D.h:40 et 170, NkDX11Renderer2D.h:41, NkDX12Renderer2D.h:45, NkMetalRenderer2D.h:45).
+
+Arrêt :
+NkRenderWindow::Clear dans include/NKCanvas/Renderer/Targets/NkRenderWindow.h (ligne 77).
+
+Pourquoi là :
+Deux signaux d'arret se cumulent exactement a ce point :
+- D'abord, la bibliotheque deja compilee : le kit Canvas (2026-10-13 07:59) ne contient que Canvas.jenga, KIT.txt, include/ et lib/. Le corps de NkRenderWindow::Clear vit dans un .cpp absent du kit et compile dans NKCanvas.lib.
+- Ensuite, meme si l'on suit la piste probable vers mRenderer->Clear(color), on atteint immediatement une virtuelle pure (= 0) dans NkIRenderer2D::Clear, ou le chemin se divise selon le dorsal concret choisi a l'execution (OpenGL, Vulkan, DX11, DX12, Metal ou Software), dont les corps sont egalement dans NKCanvas.lib.
+
+Ce que je sais maintenant :
+Ce qui est vu dans les en-tetes du kit :
+- Dans OnRender, target est un NkRenderWindow concret qui herite de NkRenderTarget et possede un mRenderer de type NkUniquePtr<NkIRenderer2D>, un mContext et un booleen mFrameOpen.
+- NkRenderTarget::Clear et NkIRenderer2D::Clear sont toutes deux des virtuelles pures avec NkColor2D::Black par defaut, et les six dorsaux de include/NKCanvas/Backend/ declarent tous Clear(...) override.
+Ce qui est suppose sans l'avoir vu dans le kit :
+- Que NkRenderWindow::Clear verifie mRenderer et mFrameOpen, appelle probablement mRenderer->Begin() si la frame n'est pas ouverte, puis delegue mRenderer->Clear(color) au dorsal concret, qui appelle l'API graphique (glClear, ClearRenderTargetView, remplissage CPU, etc.).
