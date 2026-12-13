@@ -1,0 +1,13 @@
+La fenêtre de chacune :
+Avec la semantique depuis la sauvegarde (NkRefAutosave), rien n'a ete sauve ni modifie entre les appels 1 et 149, donc mElapsed atteint 149 secondes avant la modification. Juste avant l'appel 150, Touch() met mDirty a vrai sans toucher a mElapsed. A l'appel 150, Tick(1.0f) porte mElapsed a 150 >= 60 et renvoie immediatement vrai : secours 150, fenetre 150 - 150 = 0 seconde.
+Avec la semantique depuis la modification (NkRefAutosaveModif), Touch() juste avant l'appel 150 met mDirty a vrai et remet mElapsed a 0. L'appel 150 porte mElapsed a 1, l'appel 151 a 2, et ainsi de suite jusqu'a l'appel 209 ou mElapsed atteint 60 >= 60 et ou Tick(1.0f) renvoie enfin vrai : secours 209, fenetre 209 - 150 = 59 appels (60 secondes completes apres la modification).
+
+Ce que perd l'artiste qui part déjeuner :
+L'artiste modifie sa planche juste avant l'appel 150 et quitte son poste apres l'appel 170, soit vingt secondes plus tard. Si une coupure survient pendant qu'il part ou juste apres l'appel 170, la semantique depuis la sauvegarde a deja ecrit le fichier de secours a l'appel 150 (avant le depart : oui) : l'artiste ne perd rien. Avec la semantique depuis la modification, le secours n'aurait lieu qu'a l'appel 209 (avant le depart : non) : si la machine plante ou ferme entre 150 et 208, l'artiste perd sa modification. De plus, si l'artiste continue de faire une petite retouche toutes les trente secondes pendant une heure, la remise a zero dans Touch() repousse sans cesse l'echeance et aucun secours n'est ecrit pendant toute l'heure de travail.
+
+La sémantique que je garde :
+Je garde la semantique qui compte l'intervalle depuis la derniere sauvegarde (NkRefAutosave). Elle borne strictement la perte maximale a la duree de l'intervalle (60 secondes) meme quand l'utilisateur travaille en continu, et elle protege immediatement une modification isolee survenant apres une periode calme, comme dans le cas de l'artiste qui part dejeuner vingt secondes apres sa derniere touche.
+
+Datation de la mesure :
+Commit Nkentseu : 00ae3c56 2026-12-12
+Version Jenga : 2.9.0

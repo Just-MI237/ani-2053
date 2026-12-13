@@ -1,0 +1,12 @@
+La ligne que j'ai changée :
+Dans la copie copie/NkRef/NkRefFile.h, a la ligne 123 dans NkRefSerialize, j'ai remplace PutU8(out, it.mirrorX ? 1 : 0); par PutU8(out, it.mirrorX ? 0 : 1);. L'ecriture inverse donc le booleen mirrorX a chaque serialisation alors que NkRefDeserialize continue de lire 1 comme vrai et 0 comme faux. Le fichier du moteur n'a pas ete modifie.
+
+Ce que le test a vu :
+Le test a lu le tampon produit sans erreur (relu : OUI, taille 154 octets), puis la seconde ecriture a produit des octets differents de la premiere (identiques : NON). Lors du premier appel a NkRefSerialize, mirrorX a ete inverse dans le flux binaire ; NkRefDeserialize a relu cet etat inverse ; le second appel a NkRefSerialize l'a de nouveau inverse, ce qui a fait diverger les deux octets correspondants des deux images.
+
+Ce que le test ne voit pas :
+Ce test ne detecte pas une perte symetrique ou idempotente, ni un champ que le format n'ecrit jamais. Par exemple, si NkRefSerialize ecrivait PutF32(out, it.pos.y) deux fois au lieu d'ecrire pos.x puis pos.y, la premiere ecriture enregistrerait (pos.y, pos.y), la relecture donnerait pos.x = pos.y et pos.y = pos.y, et la seconde ecriture produirait exactement les memes octets que la premiere alors que pos.x aurait ete ecrase. De la meme facon, un champ absent du format binaire comme selected ou sourcePath n'affecte jamais la comparaison octet par octet.
+
+Datation de la mesure :
+Commit Nkentseu : 00ae3c56 2026-12-12
+Version Jenga : 2.9.0

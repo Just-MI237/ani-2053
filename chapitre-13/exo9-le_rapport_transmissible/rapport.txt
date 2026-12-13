@@ -1,0 +1,18 @@
+commit : 00ae3c56
+
+Le symptôme :
+Dans Kernel/System/NKThreading/src/NKThreading/NkThreadPool.h (lignes 147-153), la methode NkThreadPool::EnqueuePriority(Task task, nk_int32 priority = 0) accepte une priorite de -2 (basse) a +2 (haute) et indique en ligne 150 que les taches high-priority sont traitees avant les normal/low. La ligne suivante (151) ajoute toutefois : Implementation actuelle : la priorite est ignoree (stub pour extension future). A l'execution, quand une tache basse (-2) puis une tache haute (+2) attendent dans la file d'un pool a un seul ouvrier, la tache basse s'execute avant la tache haute (ordre FIFO strict), ce qui contredit la ligne 150 et le nom meme de la methode pour tout appelant qui ne lit que la premiere note ou la signature.
+
+Le témoin :
+Un programme de 41 lignes (temoin.cpp), construit avec clang++ -std=c++17 -Wall -Wextra -Werror contre NKThreading, NKContainers, NKMemory, NKCore et NKPlatform, cree un NkThreadPool(1). Une premiere tache bloque l'unique ouvrier sur un NkSemaphore initialise a 0, afin que les deux taches suivantes s'empilent en file avant tout debut d'execution. On soumet ensuite une tache de priorite -2 puis une de priorite +2 par EnqueuePriority, on libere le semaphore et on attend Join(). On recommence l'essai dans l'ordre inverse (+2 puis -2). Resultat observe au commit 00ae3c56 :
+basse soumise en premier : obtenu basse puis haute, attendu haute puis basse ECHEC
+haute soumise en premier : obtenu haute puis basse, attendu haute puis basse OK
+
+Ce que j'ai éliminé :
+J'ai elimine une course entre plusieurs ouvriers en utilisant un pool d'un seul worker (NkThreadPool(1)). J'ai elimine un depart anticipe de la premiere tache soumise en bloquant l'ouvrier sur un NkSemaphore jusqu'a ce que les deux appels a EnqueuePriority soient termines. J'ai elimine un effet d'ordre fixe en executant les deux permutations (-2 puis +2, et +2 puis -2) : le second essai passe uniquement parce qu'il coincide avec l'ordre d'arrivee.
+
+Ce que je soupçonne :
+La lecture de Kernel/System/NKThreading/src/NKThreading/NkThreadPool.cpp (lignes 493-498) confirme directement la cause : NkThreadPool::EnqueuePriority appelle simplement Enqueue(traits::NkMove(task)); puis (void)priority;. La file interne de NkThreadPoolImpl est une file FIFO simple sans gestion de priorite. La cause est donc connue et documentee dans le code comme un stub non encore implemente, mais la coexistence des lignes 150 et 151 dans l'en-tete rend le contrat ambigu pour les appelants.
+
+Ce que je n'ai pas vérifié :
+Je n'ai pas verifie si d'autres modules ou applications du depot appellent deja EnqueuePriority en comptant sur un vrai ordonnancement par priorite. Je n'ai pas teste EnqueueAffinity (lignes 155-162 et 500-505), qui porte un commentaire similaire. Je n'ai pas mesure l'impact de performance ni la securite de concurrence qu'entrainerait le remplacement de la file interne par une file a priorite dans NkThreadPoolImpl.

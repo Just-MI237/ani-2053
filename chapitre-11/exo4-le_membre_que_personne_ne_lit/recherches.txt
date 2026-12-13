@@ -1,0 +1,29 @@
+commit : 00ae3c56
+
+Les miroirs :
+$ git grep -n GetFlipX -- Kernel
+Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Batch/NkBatchRenderer2D.cpp:623:			if (sprite.GetFlipX()) {
+Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Resources/NkSprite.cpp:51:		bool NkSprite::GetFlipX() const {
+Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Resources/NkSprite.h:82:				bool GetFlipX() const;
+
+Membre 1 :
+$ git grep -n "\.id\b\|->id\b\|\bid\s*=" -- Applications/NkRef/src/NkRef/
+Applications/NkRef/src/NkRef/NkRefBoard.h:34:			uint32 id = 0;
+Applications/NkRef/src/NkRef/NkRefBoard.h:67:				it.id = mNextId++;
+Applications/NkRef/src/NkRef/NkRefBoard.h:73:				return it.id;
+
+$ git grep -n "AddItem" -- Applications/NkRef/src/NkRef/
+Applications/NkRef/src/NkRef/NkRefBoard.h:65:			uint32 AddItem(const NkVec2f &worldPos, uint32 texW, uint32 texH, const NkString &sourcePath) {
+Applications/NkRef/src/NkRef/main.cpp:770:		board.AddItem(world, w, h, NkString(path));
+Applications/NkRef/src/NkRef/main.cpp:812:		board.AddItem(world, clip.width, clip.height, NkString());
+
+Membre 2 :
+$ git grep -n "sourcePath" -- Applications/NkRef/src/NkRef/
+Applications/NkRef/src/NkRef/NkRefBoard.h:44:			NkString sourcePath; ///< vide = collée du presse-papiers (Étape 2 : octets embarqués)
+Applications/NkRef/src/NkRef/NkRefBoard.h:65:			uint32 AddItem(const NkVec2f &worldPos, uint32 texW, uint32 texH, const NkString &sourcePath) {
+Applications/NkRef/src/NkRef/NkRefBoard.h:71:				it.sourcePath = sourcePath;
+
+Membre 3 :
+$ git grep -n -w "textureSwap"
+Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Batch/NkBatchRenderer2D.cpp:533:					++mStats.textureSwap;
+Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Core/NkRenderer2DTypes.h:164:				uint32 textureSwap = 0;

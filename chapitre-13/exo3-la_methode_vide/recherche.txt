@@ -1,0 +1,6 @@
+commit : 00ae3c56
+
+La commande :
+grep -rnPzo 'override[[:space:]]*\{[[:space:]]*\}' Kernel/ | tr '\0' '\n' | grep -c 'override'
+
+Le nombre trouvé : 65

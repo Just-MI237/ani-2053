@@ -1,0 +1,11 @@
+10
+sauvegarde_automatique 5 2 OBSERVEE MANQUE
+annuler_retablir 5 4 OBSERVEE MANQUE
+taille_fichier_200_images 3 2 MESUREE MANQUE
+selection_hors_modele 4 2 OBSERVEE SOCLE annuler_retablir
+rognage_image 4 3 OBSERVEE MANQUE
+palette_couleurs_crayon 2 2 SUPPOSEE MANQUE
+export_planche_png 2 2 OBSERVEE MANQUE
+collaboration_temps_reel 1 5 SUPPOSEE MANQUE
+reecriture_nkref_en_rust 3 5 SUPPOSEE REECRITURE
+theme_couleurs_personnalise 2 1 - MANQUE

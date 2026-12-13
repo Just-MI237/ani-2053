@@ -1,0 +1,7 @@
+La ligne refusée : collaboration_temps_reel
+
+Ma défense :
+Faire travailler deux personnes en meme temps sur la meme planche demande de monter un serveur, de gerer les coupures de connexion et de regler les cas ou deux personnes deplacent la meme image au meme instant. Tout ce travail bloquerait pendant plusieurs semaines des besoins qui te servent chaque jour, comme la sauvegarde automatique et l'annulation des erreurs. Comme tu travailles presque toujours seul sur tes planches et que tu ne partages un dossier qu'en fin de journee, cet effort serait disproportionne pour le gain reel.
+
+Ce que je propose à la place :
+Je te propose de garder le fichier .nkref autonome qui contient deja toutes les images de la planche, et d'ajouter un bouton d'export propre pour envoyer une planche complete en un seul fichier a ton collegue par messagerie ou dossier partage. Il l'ouvre en un clic avec exactement tes images, tes annotations et ton cadrage, sans aucun serveur a maintenir.

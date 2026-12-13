@@ -1,0 +1,38 @@
+main.cpp:770 ajout ETOILE
+main.cpp:812 ajout ETOILE
+main.cpp:839 deplacement ETOILE
+main.cpp:844 suppression ETOILE
+main.cpp:877 profondeur ETOILE
+main.cpp:1134 ouverture SANS_ETOILE
+main.cpp:1287 trait ETOILE
+main.cpp:1401 echelle ETOILE
+main.cpp:1416 rotation ETOILE
+main.cpp:1430 miroir ETOILE
+main.cpp:1433 miroir ETOILE
+main.cpp:1455 grille SANS_ETOILE
+main.cpp:1458 rangement ETOILE
+main.cpp:1538 rangement ETOILE
+main.cpp:1583 theme SANS_ETOILE
+main.cpp:1587 grille SANS_ETOILE
+main.cpp:1614 rangement ETOILE
+main.cpp:1648 effacement ETOILE
+main.cpp:1652 effacement ETOILE
+main.cpp:1659 opacite ETOILE
+main.cpp:1661 miroir ETOILE
+main.cpp:1663 miroir ETOILE
+main.cpp:1702 grille SANS_ETOILE
+main.cpp:1713 theme SANS_ETOILE
+main.cpp:1719 theme SANS_ETOILE
+main.cpp:1798 rangement ETOILE
+main.cpp:1872 theme SANS_ETOILE
+main.cpp:1882 opacite ETOILE
+main.cpp:1884 miroir ETOILE
+main.cpp:1886 miroir ETOILE
+
+Le treizième : main.cpp:1455 grille
+
+Comment je l'ai trouvé :
+Au lieu de chercher uniquement les methodes de NkRefBoard, j'ai cherche l'appel a NkRefSerialize( dans main.cpp (ligne 1043) pour lire tous les arguments reellement ecrits dans le fichier .nkref : board, imgs, view, darkTheme et showGrid. J'ai ensuite cherche chaque modification de showGrid, darkTheme et view dans main.cpp. La ligne 1455 (showGrid = !showGrid sur la touche G), les cases a cocher grille (1587 et 1702), les changements de darkTheme (1583, 1713, 1719, 1872) et les mouvements de view (1230, 1377, 1618, 1803) modifient des donnees enregistrees par NkRefSerialize sans jamais poser boardDirty = true.
+
+Ce que l'étoile change au branchement :
+Les 19 lignes qui posent deja boardDirty = true dans main.cpp regroupent presque tous les endroits ou le contenu de la planche change (ajouts, deplacements, transformations, traits, suppression, profondeur, rangement). On peut donc centraliser le signal dans une petite fonction MarquerModifie() qui met boardDirty = true et appelle autosave.Touch() au meme endroit, au lieu de dupliquer deux appels a 19 endroits. En revanche, l'etoile laisse passer trois choses enregistrees par NkRefSerialize : la bascule de grille (showGrid), le changement de theme (darkTheme) et les deplacements de camera (view). Pour grille et theme, si on veut que la sauvegarde automatique protege aussi ces reglages persistes, il faut appeler Touch() explicitement a leurs lignes (1455, 1583, 1587, 1702, 1713, 1719, 1872). En revanche, lors de l'ouverture d'un fichier (lignes 1134-1136), il ne faut pas appeler Touch() mais Saved(), car la planche chargee correspond deja au disque.

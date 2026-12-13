@@ -1,0 +1,20 @@
+Membre : NkRefItem::id
+Écrit dans : Applications/NkRef/src/NkRef/NkRefBoard.h:67
+Lu par : personne (AddItem retourne it.id ligne 73, mais main.cpp:770 et main.cpp:812 ignorent la valeur retournee)
+Verdict : inutile
+Preuve : Toute la glue de NkRef indexe les tableaux paralleles board.items et imgs par position entiere, jamais par identifiant. Aucune fonction de NkRefBoard, NkRefFile ou main.cpp ne consulte it.id, et les deux seuls appels a AddItem jettent son retour.
+
+Membre : NkRefItem::sourcePath
+Écrit dans : Applications/NkRef/src/NkRef/NkRefBoard.h:71
+Lu par : personne
+Verdict : inutile
+Preuve : Le champ recoit le chemin passe a AddItem (ou une chaine vide pour le presse-papiers), mais n'est jamais affiche dans l'interface, ni ecrit par NkRefSerialize dans NkRefFile.h, ni utilise au rechargement puisque les octets de l'image sont embarques directement dans le fichier .nkref.
+
+Membre : NkRenderStats2D::textureSwap
+Écrit dans : Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Batch/NkBatchRenderer2D.cpp:533
+Lu par : personne
+Verdict : inutile
+Preuve : Le compteur est incremente a chaque changement de texture dans le batcher et remis a zero avec mStats, mais une recherche sur tout le depot montre zero lecture. Seul mStats.drawCalls est relu dans NkBatchRenderer2D.cpp et NkGuiCanvasBackend.h.
+
+Ce que la lecture seule n'aurait pas montré :
+En lisant NkRefBoard.h ou NkRenderer2DTypes.h seul, les trois membres paraissent utiles et vivants : ils ont un nom clair, un commentaire explicatif et une ligne d'ecriture propre dans une methode active. Une lecture locale prouve l'intention de l'auteur, mais jamais que la valeur sert ailleurs. Seule une recherche systematique sur tout le depot etablit qu'aucun lecteur ne consomme ces donnees au commit 00ae3c56.

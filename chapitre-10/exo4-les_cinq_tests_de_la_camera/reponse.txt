@@ -1,0 +1,12 @@
+Le signe que j'ai changé :
+Dans la copie copie/NkRef/NkRefView.h, a la ligne 62 dans ZoomAtPixel, j'ai remplace center.x = anchor.x - (pixel.x - viewport.x * 0.5f) / zoom; par center.x = anchor.x + (pixel.x - viewport.x * 0.5f) / zoom;. Le signe moins est devenu un signe plus uniquement sur la coordonnee x du recentrage apres zoom. Le fichier original du depot moteur n'a pas ete modifie.
+
+Le test qui est tombé :
+Seul le test point_fixe est passe a ECHEC. C'est coherent avec la modification : point_fixe appelle ZoomAtPixel sur un pixel situe hors du centre de l'ecran (720, 180 dans une vue 1000x600), puis verifie que PixelToWorld(p, vp) redonne le meme point du monde avant et apres le zoom. Avec le signe inverse, le terme (pixel.x - viewport.x * 0.5f) / zoom est ajoute au lieu d'etre soustrait, ce qui deplace le centre du mauvais cote de l'ancre et fait glisser le point monde sous le curseur.
+
+Un test qui n'a rien vu :
+Le test aller_retour est reste a OK (ainsi que bornes, grille et origine). Aller_retour n'appelle pas ZoomAtPixel : il pose directement center et zoom puis verifie seulement que WorldToPixel et PixelToWorld sont reciproques entre elles. Meme pour bornes, qui appelle bien ZoomAtPixel, le pixel teste est au centre de la vue (400, 300 sur 800x600) et le test ne verifie que le bornage de zoom entre kZoomMin et kZoomMax sans jamais inspecter center.x.
+
+Datation de la mesure :
+Commit Nkentseu : 00ae3c56 2026-12-12
+Version Jenga : 2.9.0

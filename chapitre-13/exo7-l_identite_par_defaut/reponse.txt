@@ -1,0 +1,16 @@
+L'identité est-elle exacte : non
+
+Ce que le test autorise :
+Sur les quatre tailles testees avec la vue par defaut et un viewport plein cadre, la projection ne rend pas exactement x et y pour tous les points : sur 800x600 seuls 210048 points sur 481401 ont un ecart exactement nul (ecart max 6.10351562e-05 pixel), sur 1280x720 464550 sur 923601 (ecart max 6.10351562e-05 pixel), sur 1920x1080 518396 sur 2076601 (ecart max 0.000122070312 pixel) et sur 333x217 37324 sur 72812 (ecart max 3.05175781e-05 pixel). Cet ecart vient de l'arrondi en virgule flottante simple precision (float32, 24 bits de mantisse) lors du passage par les coordonnees normalisees [-1, 1] puis du retour vers [0, W] et [0, H]. Le test fixe une tolerance de 0.001 pixel (un millieme de pixel), largement superieure a ces erreurs d'arrondi (au plus 2^-13 pixel) et invisible a l'ecran : il autorise donc la promesse que la projection par defaut ne deplace pas visiblement les sommets, tout en verifiant par le temoin zoome x2 (ecart 400 pixels) que la projection agit reellement quand la vue change.
+
+Ce que le test ne prouve pas :
+Le test appelle uniquement NkView2D::ToProjectionMatrix puis recopie les quatre formules scalaires du dorsal logiciel. Il ne prouve pas que le dorsal logiciel appelle bien ToProjectionMatrix au bon moment, ni que les dorsaux GPU (OpenGL, Vulkan, DirectX) transmettent la matrice dans le meme ordre de colonnes ou sans inversion d'axe Y. Il ne teste ni la rotation, ni un viewport decale (vx, vy non nuls), ni le decoupage, ni le rendu effectif des pixels a l'ecran.
+
+Avertissements releves a la compilation de NkRenderer2DTypes.cpp (non modifie) avec clang++ -std=c++17 -Wall au commit 00ae3c56 :
+NkRenderer2DTypes.cpp:90:18: warning: unused variable 'half_w' [-Wunused-variable]
+NkRenderer2DTypes.cpp:91:18: warning: unused variable 'half_h' [-Wunused-variable]
+NkRenderer2DTypes.cpp:13:15: warning: unused function 'MatIdentity' [-Wunused-function]
+
+Datation de la mesure :
+Commit Nkentseu : 00ae3c56 2026-12-12
+Version Jenga : 2.9.0

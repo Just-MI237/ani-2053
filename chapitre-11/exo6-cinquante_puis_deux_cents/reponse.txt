@@ -1,0 +1,19 @@
+Le protocole :
+Machine : Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz, 7.8 Go de RAM, WSL2 Ubuntu 22.04.5 LTS.
+Commit Nkentseu : 00ae3c56 2026-12-12. Version Jenga : 2.9.0.
+Compilateur : clang++ 14.0.0, configuration Debug (-g -O0, sans optimisation, bibliotheques du moteur compilees en Debug avec -D_DEBUG -DDEBUG -DNKENTSEU_DEBUG).
+Commande de construction : clang++ -std=c++17 -g -O0 -Wall -Wextra -Werror avec les chemins d'inclusion de NkRef et des modules NKPlatform, NKCore, NKMemory, NKContainers, NKMath, NKTime, puis edition de liens contre les objets Debug de ces modules.
+Execution : trois lancements successifs avec l'argument 50, puis trois lancements successifs avec l'argument 200. Chaque lancement construit une planche de N images 100x80 sans trait de crayon, chacune dotee des memes 1000 octets source et de la vue par defaut, puis chronometre 20 appels a NkRefSerialize et 20 appels a NkRefDeserialize avec NkChrono avant de diviser par 20.
+
+L'écart entre mes trois mesures :
+A 50 images (51832 octets), l'ecriture varie de 0.270 ms a 0.308 ms (ecart de 0.038 ms, soit environ 13 pour cent autour de la mediane 0.283 ms), et la relecture varie de 0.295 ms a 0.378 ms (ecart de 0.083 ms, soit 28 pour cent au-dessus des deux essais a 0.295 ms).
+A 200 images (207232 octets), l'ecriture varie de 1.224 ms a 1.384 ms (ecart de 0.160 ms, environ 12 pour cent), et la relecture varie de 0.808 ms a 0.838 ms (ecart de 0.030 ms, moins de 4 pour cent).
+Ces variations entre lancements restent tres inferieures a l'ecart entre 50 et 200 images (environ +0.99 ms en ecriture et +0.53 ms en relecture), donc le facteur d'echelle mesure est net et ne vient pas du bruit.
+
+Ce que coûtent quatre fois plus d'images :
+La taille du fichier passe de 51832 octets a 207232 octets, soit un rapport de 3.998 (quasi exactement 4 : 32 octets d'en-tete fixes plus 1036 octets par image).
+En mediane, l'ecriture passe de 0.283 ms a 1.369 ms (facteur 4.84) et la relecture passe de 0.295 ms a 0.829 ms (facteur 2.81). Le cout reste de l'ordre lineaire avec le nombre d'images et la taille des octets embarques, et demeure autour d'une milliseconde en memoire meme en Debug pour 200 images de 1 Ko.
+
+Ce qui deviendrait limitant en premier :
+Ce qui est mesure ici : uniquement la serialisation et la deserialisation en memoire de petits tampons de 1000 octets par image, sans acces disque, sans decodage PNG/JPEG et sans creation de texture GPU.
+Ce qui est suppose pour un usage reel : sur une vraie planche de 200 references photographiques (par exemple 500 Ko a 2 Mo par fichier, soit 100 a 400 Mo au total), ce ne sont plus les 36 octets de metadonnees par image qui dominent, mais le poids des octets bruts copies a l'ecriture disque, le decodage CPU de 200 images a l'ouverture, et surtout la memoire video et l'envoi des 200 textures sur le GPU lors de l'affichage, qui ne sont pas mesures dans ce programme.

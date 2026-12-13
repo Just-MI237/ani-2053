@@ -1,0 +1,11 @@
+Le dixième test :
+Le dixieme test verifie qu'un pas de temps negatif passe a Tick ne fait pas reculer le compteur interne mElapsed. On marque la planche modifiee par Touch, on avance de 50 secondes avec Tick(50.0f), on passe un pas negatif Tick(-30.0f), puis on avance de 10 secondes avec Tick(10.0f) : la sauvegarde doit quand meme se declencher a 60 secondes au lieu d'etre repoussee a 90 secondes.
+
+Il passait du premier coup : oui
+
+La décision :
+Le test et le code sont tous deux conformes a la regle metier : une horloge de sauvegarde automatique ne doit jamais reculer, meme si le systeme ajuste son heure ou si une boucle fournit un delta negatif par erreur. En ecrivant Tick, j'avais deja place la garde if (dt > 0.0f) avant d'additionner mElapsed += dt. Sans cette garde, le code aurait eu tort et le test aurait eu raison de tomber : c'est donc cette decision defensive que le dixieme test verrouille desormais contre toute regression future.
+
+Datation de la mesure :
+Commit Nkentseu : 00ae3c56 2026-12-12
+Version Jenga : 2.9.0

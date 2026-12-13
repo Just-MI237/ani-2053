@@ -1,0 +1,11 @@
+MAINTENANT taille_fichier_200_images MESUREE
+MAINTENANT sauvegarde_automatique OBSERVEE
+MAINTENANT selection_hors_modele OBSERVEE
+DECOUPER annuler_retablir OBSERVEE
+DECOUPER rognage_image OBSERVEE
+EN_PASSANT export_planche_png OBSERVEE
+EN_PASSANT palette_couleurs_crayon SUPPOSEE
+ON_NE_LE_FAIT_PAS collaboration_temps_reel SUPPOSEE
+HORS_LISTE reecriture_nkref_en_rust reecriture
+HORS_LISTE theme_couleurs_personnalise sans_etiquette
+VERDICT HONNETE
