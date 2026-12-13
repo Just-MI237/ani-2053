@@ -1,8 +1,32 @@
 La promesse la plus forte :
-Le const final est la promesse la plus forte, vérifiée par le compilateur.
+Parmi les quatre signes comptes dans les signatures de NkRefView.h et NkRefBoard.h (const T&, const final, static, noexcept), le mot static combine a des parametres const T& porte la promesse la plus forte. Une methode const sur une instance conserve un pointeur this : elle lit l'etat de l'objet et pourrait meme modifier un membre mutable. Une methode static comme Contains(const NkRefItem &it, const NkVec2f &worldPoint) dans NkRefBoard.h ligne 90 ou HalfSize(const NkRefItem &it) ligne 78 n'a pas de pointeur this du tout : le compilateur lui interdit d'acceder a tout membre non statique de NkRefBoard, et const T& interdit de modifier l'item ou le point passe en argument. Sur une methode non statique, le const final (comme PixelToWorld ligne 33, GridSpacing ligne 76, HitTest ligne 111) est la promesse qui protege l'objet lui-meme contre toute ecriture sur ses champs.
+
+Verification des cinq methodes relevees dans promesses.txt (commit 00ae3c56) :
+1. PixelToWorld (Applications/NkRef/src/NkRef/NkRefView.h ligne 33) : NkVec2f PixelToWorld(const NkVec2f &pixel, const NkVec2f &viewport) const. Trois promesses : deux parametres const T& et un const final. Corps lignes 34 a 36 : ne fait que lire center, zoom, pixel et viewport. Toutes tenues.
+2. GridSpacing (Applications/NkRef/src/NkRef/NkRefView.h ligne 76) : float32 GridSpacing(float32 minPixels) const. Une promesse : const final (minPixels est passe par valeur). Corps lignes 77 a 83 : lit zoom et ne modifie que la variable locale s. Tenue.
+3. HalfSize (Applications/NkRef/src/NkRef/NkRefBoard.h ligne 78) : static NkVec2f HalfSize(const NkRefItem &it). Deux promesses : static et const T&. Corps ligne 79 : lit it.texW, it.texH, it.scale. Toutes tenues.
+4. Contains (Applications/NkRef/src/NkRef/NkRefBoard.h ligne 90) : static bool Contains(const NkRefItem &it, const NkVec2f &worldPoint). Trois promesses : static et deux parametres const T&. Corps lignes 91 a 93 : appelle WorldToLocal et HalfSize en lecture seule. Toutes tenues.
+5. HitTest (Applications/NkRef/src/NkRef/NkRefBoard.h ligne 111) : int32 HitTest(const NkVec2f &worldPoint) const. Deux promesses : const T& et const final. Corps lignes 112 a 116 : parcourt items en lecture seule et appelle Contains. Toutes tenues.
 
 Le message du compilateur :
-error: passing 'const nkref::NkRefView' as 'this' argument discards qualifiers
+En decommentant l'appel vue.PanByPixels(1.0f, 0.0f); sur l'objet const nkref::NkRefView vue{} dans une copie de test_const.cpp (/tmp/test_const_err.cpp), la compilation avec clang++ -std=c++17 -Wall -Wextra -Werror produit la sortie brute suivante :
+
+/tmp/test_const_err.cpp:9:5: error: 'this' argument to member function 'PanByPixels' has type 'const nkref::NkRefView', but function is not marked const
+    vue.PanByPixels(1.0f, 0.0f);
+    ^~~
+/tmp/Nkentseu_latest/Applications/NkRef/src/NkRef/NkRefView.h:45:9: note: 'PanByPixels' declared here
+                        void PanByPixels(float32 dxPixels, float32 dyPixels) {
+                             ^
+1 error generated.
+
+Avec la ligne commentee, test_const.cpp compile sans avertissement et affiche a l'execution :
+monde : 50.00 20.00, pas : 32.00
 
 Une promesse que la signature ne dit pas :
-Que la méthode ne modifiera pas l'état global.
+La signature de GridSpacing(float32 minPixels) const (NkRefView.h ligne 76) et celle de PixelToWorld(const NkVec2f &pixel, const NkVec2f &viewport) const (ligne 33) ne disent pas les preconditions sur les valeurs numeriques. Dans PixelToWorld, lignes 34 et 35, le code divise par zoom : si zoom vaut 0, le resultat est infini ou NaN. Dans GridSpacing, lignes 78 a 81, les boucles while (s * zoom < minPixels) et while (s * 0.5f * zoom >= minPixels) supposent que zoom reste strictement positif (entre kZoomMin = 0.02f et kZoomMax = 64.0f) et que minPixels est strictement positif ; si un appelant passe minPixels <= 0 ou si zoom vaut 0, la boucle ne termine jamais. Le compilateur ne peut pas non plus verifier a partir de la signature qu'une methode const ne modifie pas une variable globale ou n'effectue aucune entree-sortie.
+
+Datation de la mesure
+Commande : git log -1 --format="%h %ad" --date=short
+Sortie brute : 00ae3c56 2026-12-12
+Compilateur : Ubuntu clang version 14.0.0-1ubuntu1.1
+Version Jenga : 2.9.0
