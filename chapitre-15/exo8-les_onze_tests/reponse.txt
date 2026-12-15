@@ -1,0 +1,18 @@
+commit : f6b1e78c
+
+Ce que les tests prouvent :
+Les onze tests de test_historique.cpp prouvent que le composant pur NkRefHistorique fonctionne correctement contre le vrai modele nkref::NkRefBoard (Applications/NkRef/src/NkRef/NkRefBoard.h), sans fenetre, sans contexte graphique et sans fichier image :
+- Au depart, les piles sont vides : PeutAnnuler() et PeutRefaire() valent faux, et Annuler/Refaire laissent la planche intacte.
+- Une suppression puis Annuler restaurent exactement l'element (identifiant, position, echelle, rotation, opacite, miroirs, dimensions, selection, sourcePath) ainsi que l'indice active ; Refaire reapplique la suppression.
+- Apres une annulation, le futur est present ; toute nouvelle action via Avant vide le futur et empeche Refaire.
+- Un glisser de cent pas sous un meme numero de geste non nul n'empile qu'un seul instantane et un seul Annuler ramene l'element exactement a sa position de depart.
+- Deux gestes distincts separes par FinDuGeste() demandent exactement deux annulations.
+- Une pile bornee (profondeur 3 dans le test 10) oublie uniquement les instantanes les plus anciens et conserve les plus recents.
+- Annuler puis Refaire redonne exactement l'etat complet de la planche (tous les champs des items et active).
+
+Ce qu'ils ne prouvent pas :
+Ces tests verifient le composant isole, pas l'application Applications/NkRef/src/NkRef/main.cpp :
+- Ils ne prouvent pas que main.cpp appelle Avant avant chaque modification utilisateur, ni que FinDuGeste() est appele au relachement de la souris, ni que les raccourcis Ctrl+Z et Ctrl+Y sont branches.
+- La planche NkRefBoard porte aussi des traits de crayon dans NkVector<NkRefStroke> strokes (NkRefBoard.h ligne 60), ainsi que le compteur prive mNextId (ligne 368). Les instantanes de NkRefHistorique ne copient que items et active : ils ne couvrent pas les traits de crayon (dessiner, annuler ou effacer un trait n'est pas annule par cet historique).
+- Cote glue (main.cpp), les vecteurs paralleles textures (textures GPU) et sources (octets bruts d'images pour la sauvegarde .nkref) vivent hors de NkRefBoard : ces tests ne prouvent pas que la glue resynchronise textures et sources quand Annuler ou Refaire ajoute, retire ou reordonne des items.
+- Ils ne testent pas non plus le cas ou l'utilisateur declenche Annuler au milieu d'un geste en cours, ni les glissieres de l'interface (SliderFloat), ni la serialisation .nkref.

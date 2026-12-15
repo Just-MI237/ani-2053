@@ -1,0 +1,54 @@
+commit : f6b1e78c
+
+La commande : git grep -n "boardDirty = true" Applications/NkRef
+
+Les sites : 19
+
+Releve brut des 19 lignes dans Applications/NkRef/src/NkRef/main.cpp :
+773, 815, 852, 885, 1360, 1431, 1434, 1459, 1539, 1615, 1649, 1653, 1660, 1662, 1664, 1799, 1883, 1885, 1887.
+
+Avec Avant : 773, 815, 852, 885, 1360 (pour DragItems, ScaleCorner et Rotate), 1431, 1434, 1459, 1615, 1660, 1662, 1664, 1799, 1883, 1885, 1887
+
+Placement exact de Avant (toujours avant la modification, jamais apres) :
+- 773 (addImageFromFile) : placer Avant(board, 0) avant ligne 770 (board.AddItem). Reserve glue : il faudra aussi garder textures et sources synchronises.
+- 815 (pasteClipboard) : placer Avant(board, 0) avant ligne 812 (board.AddItem), avec la meme synchronisation glue.
+- 852 (removeSelected) : placer Avant(board, 0) avant ligne 844 (board.RemoveSelected), uniquement si board.HasSelection() est vrai pour ne pas empiler un instantane sur une suppression vide.
+- 885 (reorderActive) : placer Avant(board, 0) avant ligne 877 (board.RaiseActive), uniquement si un echange va effectivement avoir lieu (sinon ne rien empiler).
+- 1360 (NkMouseButtonReleaseEvent) : site marque apres coup au relachement du bouton gauche, donc trop tard pour Avant. Pour les trois gestes sur les items (DragItems, ScaleCorner, Rotate), Avant doit aller dans NkMouseMoveEvent juste avant la modification (avant ligne 1385 moveSelectionByPixels, avant lignes 1401-1403 ecriture de it.scale et it.pos, avant ligne 1416 ecriture de it.rotationDeg) avec un numero de geste, et FinDuGeste() se place au relachement ligne 1360. (Le quatrieme mode teste ligne 1359, NkMode::Draw, touche board.strokes aux lignes 1287 et 1382, hors instantane.)
+- 1431 (touche X) : placer Avant(board, 0) avant ligne 1430 (board.MirrorSelected(true)).
+- 1434 (touche Y) : placer Avant(board, 0) avant ligne 1433 (board.MirrorSelected(false)).
+- 1459 (Ctrl+P) : placer Avant(board, 0) avant ligne 1458 (board.Pack(16.0f)).
+- 1615 (bouton panneau Pack) : placer Avant(board, 0) avant ligne 1614 (board.Pack(16.0f)).
+- 1660 (panneau SliderFloat Opacite ligne 1659) : SliderFloat modifie it.opacity en place avant de renvoyer vrai ; il faut travailler sur une variable temporaire, appeler Avant avec un numero de geste avant d'ecrire it.opacity, puis FinDuGeste() au relachement.
+- 1662 (panneau Checkbox Miroir X ligne 1661) : meme piege, Checkbox modifie it.mirrorX en place ; passer une copie locale et appeler Avant(board, 0) avant d'ecrire it.mirrorX.
+- 1664 (panneau Checkbox Miroir Y ligne 1663) : meme principe avant d'ecrire it.mirrorY.
+- 1799 (menu contextuel Pack) : placer Avant(board, 0) avant ligne 1798 (board.Pack(16.0f)).
+- 1883 (menu contextuel SliderFloat Opacite ligne 1882) : meme placement que ligne 1660 (variable temporaire, Avant avec numero de geste avant d'ecrire it.opacity, FinDuGeste() au relachement).
+- 1885 (menu contextuel Checkbox Miroir X ligne 1884) : meme principe que ligne 1662 avant d'ecrire it.mirrorX.
+- 1887 (menu contextuel Checkbox Miroir Y ligne 1886) : meme principe que ligne 1664 avant d'ecrire it.mirrorY.
+
+Sans Avant : 1539, 1649, 1653 (ainsi que la branche NkMode::Draw de la ligne 1360)
+
+Justification :
+- 1539 (agent.packFrame, ligne 1538) : crochet d'automatisation pour les captures et tests d'agent, pas un geste utilisateur interactif a empiler dans l'historique.
+- 1649 (bouton "Annuler le dernier trait", board.UndoStroke() ligne 1648) : c'est deja une annulation dediee aux traits de crayon, et elle agit sur board.strokes que l'instantane ne copie pas.
+- 1653 (bouton "Effacer tous les traits", board.ClearStrokes() ligne 1652) : agit uniquement sur board.strokes ; avec un instantane limite a items et active, appeler Avant ici empilerait une copie identique de items sans pouvoir restaurer les traits.
+- Branche NkMode::Draw de la ligne 1360 : le dessin au crayon modifie uniquement board.strokes (lignes 1287 et 1382), hors instantane.
+
+Avec un numero de geste : 1360 (gestes continus deplacees aux lignes 1385, 1401-1403 et 1416), 1660 (ligne 1659), 1883 (ligne 1882)
+
+Justification :
+- Les trois gestes souris de la ligne 1360 (DragItems ligne 1385, ScaleCorner lignes 1401-1403, Rotate ligne 1416) s'executent a chaque evenement NkMouseMoveEvent tant que le bouton gauche est maintenu : sans numero de geste, un glisser empilerait des dizaines d'instantanes.
+- Les deux curseurs SliderFloat "Opacite" (panneau ligne 1659 / dirty 1660, et menu contextuel ligne 1882 / dirty 1883) s'executent a chaque image affichee pendant le glissement du curseur : ils demandent chacun un numero de geste (et FinDuGeste() au relachement).
+
+Ce que l'instantane ne couvre pas :
+1. Dans le modele NkRefBoard (Applications/NkRef/src/NkRef/NkRefBoard.h) : le vecteur NkVector<NkRefStroke> strokes (ligne 60, annotations crayon par-dessus les images) et le compteur prive uint32 mNextId (ligne 368). Les endroits de main.cpp qui modifient board.strokes sont ligne 1287 (board.BeginStroke), ligne 1382 (board.AppendStrokePoint), ligne 1648 (board.UndoStroke) et ligne 1652 (board.ClearStrokes), plus doOpen et doNew.
+2. Hors du modele (cote glue de main.cpp) : les vecteurs paralleles textures et sources (octets bruts des images) qui restent alignes sur board.items aux lignes 771-772, 813-814, 847-849 et 879-884.
+3. Modifications enregistrees dans le fichier .nkref (Applications/NkRef/src/NkRef/NkRefFile.h, NkRefSerialize lignes 105 a 112) sans jamais mettre boardDirty = true dans main.cpp :
+   - la vue view (center.x, center.y, zoom), modifiee par view.ZoomAtPixel (ligne 1230), view.PanByPixels (ligne 1377) et view.Reset (lignes 1618 et 1803) ;
+   - le theme sombre darkTheme, modifie aux lignes 1583, 1713, 1719 et 1872 ;
+   - l'affichage de la grille showGrid, bascule par la touche G (ligne 1455) et les cases a cocher (lignes 1587 et 1702) ;
+   - egalement le deplacement agent moveSelectionByPixels (ligne 1536, board.MoveSelected ligne 839) qui modifie la position d'un item sans poser boardDirty = true.
+
+Mon verdict : LISTES_DIFFERENTES
+Les deux listes ne se confondent pas : la sauvegarde peut marquer boardDirty = true apres coup au relachement (ligne 1360) et couvre les traits de crayon (1649, 1653) mais ignore des reglages pourtant sauves dans .nkref (view, darkTheme, showGrid), alors que l'historique doit appeler Avant avant la modification, utiliser un numero de geste pour les glissers et curseurs continus (1385, 1401-1403, 1416, 1659, 1882), et ne couvre que items et active.

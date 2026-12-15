@@ -1,0 +1,12 @@
+1. rien a annuler au depart : OK
+2. une suppression : OK
+3. annulation de la suppression : OK
+4. refaire la suppression : OK
+5. un futur existe apres annulation : OK
+6. une action nouvelle efface le futur : OK
+7. glisser de cent pas en une annulation : OK
+8. position de depart rendue apres le glisser : OK
+9. deux gestes en deux annulations : OK
+10. pile bornee oublie les plus vieux : OK
+11. annuler puis refaire redonne exactement l'etat : OK
+TOUS LES TESTS PASSENT

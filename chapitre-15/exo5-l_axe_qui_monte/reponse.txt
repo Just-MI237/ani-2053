@@ -1,0 +1,16 @@
+commit : f6b1e78c
+
+La conversion :
+(x, y, z) devient (x, z, -y).
+
+Deduction a partir des nombres mesures dans resultats.txt (zup.dae contre yup.dae, qui sont identiques sauf l'element up_axis) :
+- Sommet 1 : (0, 1, 0) en Y_UP devient (0, 0, -1) en Z_UP. La coordonnee y = 1 passe sur z avec un changement de signe (-1).
+- Sommet 2 : (1, 0, 0) en Y_UP devient (1, 0, -0) en Z_UP. La coordonnee x = 1 reste sur x, et y = 0 devient -0 sur z.
+- Sommet 3 : (0, 0, 2) en Y_UP devient (0, 2, -0) en Z_UP. La coordonnee z = 2 (la hauteur en Z_UP) passe sur y = 2 (la hauteur en Y_UP), et y = 0 devient -0 sur z.
+Il s'agit d'une rotation exacte d'un quart de tour (-90 degres) autour de l'axe X, qui amene +Z sur +Y et +Y sur -Z en conservant un repere direct.
+
+Le symptome :
+Sans conversion, le modele concu en Z montant apparait couche a plat sur le dos ou sur le flanc dans un moteur en Y montant : sa hauteur d'origine (Z) se retrouve horizontale dans la profondeur de la scene, et sa profondeur d'origine (Y) pointe vers le haut. Le triangle debout de hauteur 2 en Z reposerait a plat sur le sol avec une extension de 2 en profondeur et une hauteur de 1 seulement.
+
+Sans lire le fichier :
+Sur une simple capture d'ecran, on reconnait ce defaut a un basculement exact d'un quart de tour (90 degres pile) autour d'un axe horizontal : un personnage ou un batiment est parfaitement droit par rapport a lui-meme mais couche a l'horizontale sur le sol, avec des proportions, une triangulation et un eclairage coherents. Un angle quelconque trahirait une rotation de noeud ou d'export, un objet noir ou retourne trahirait des normales ou un ordre de sommets inverses, et une taille aberrante trahirait un changement d'unites.
