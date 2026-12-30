@@ -1,0 +1,8 @@
+commit : 6daf64e8f
+Ou cela s'arrete : VALIDATION
+La ligne : Kernel/Runtime/NKGraph/src/NKGraph/NkNodeGraph.inl:581 (dans NkNodeGraph::Connect, lignes 579-581 : la garde if (fa == NkSocketFamily::NK_SocketFamily_Data && !Accepts(b->sockets[(uint32)di].type, a->sockets[(uint32)cond].type)) retourne NkLinkError::NK_LinkError_Type_Mismatch car Accepts, definie aux lignes 363-374 du meme fichier, refuse toute paire de types differents sans conversion enregistree dans mConversions).
+
+Le temoin : par le graphe : 0, le noeud seul : 5, apres correction : 5.
+Ces trois nombres prouvent que l'addition seule calcule bien 2 + 3 = 5 et que la boucle d'evaluation du plan fonctionne correctement, mais qu'au premier essai le lien de donnees addition.resultat (type reel) -> afficher.texte (type texte) a ete refuse par NkNodeGraph::Connect avec type-incompatible. Comme le retour de Connect n'empeche pas BuildPlan de reussir (ok, 3 etapes), l'entree texte d'afficher s'est retrouvee libre (NK_EVAL_NO_SOURCE) sans valeur par defaut et a donc lu 0. Apres l'ajout de g.AllowConversion(tReel, tTexte) dans petit_graphe.cpp sans toucher au depot, Connect renvoie ok et le graphe produit 5.
+
+Ce que le projet devra faire : la couche metier (couche 3) devra declarer explicitement les conversions dirigees permises avec AllowConversion (ou fournir un noeud de conversion explicite de reel vers texte) car le coeur n'en invente aucune. En parallele, la couche d'edition (couche 2) devra toujours lire et afficher le code NkLinkError renvoye par Connect au lieu de laisser un lien refuse se perdre en silence.

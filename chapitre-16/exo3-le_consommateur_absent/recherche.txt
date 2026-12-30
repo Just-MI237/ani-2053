@@ -1,0 +1,41 @@
+commit : 6daf64e8f
+
+Contexte lu dans les en-tetes de Kernel/Runtime/NKGraph :
+Dans src/NKGraph/NkGraphDocument.h, BuildPlan (declaree ligne 215, definie dans NkGraphDocument.inl:382) aplatit un document multi-graphes depuis la racine en un NkEvalPlan lineaire ou instances et frontieres disparaissent, chaque entree pointant directement sur l'etape source (ou NK_EVAL_NO_SOURCE si libre). Dans src/NKGraph/NkNodeGraph.h, le coeur reste un modele pur sans type metier (couche 1) : il fournit l'ordre d'evaluation, les types et le plan, mais n'evalue rien lui-meme ; l'evaluation ou la compilation du plan appartient a chaque consommateur (couche 3).
+
+La commande des inclusions : git grep -n 'NkGraphDocument\.h'
+
+Sur 11 lignes trouvees dans tout le depot, 7 sont dans Kernel/Runtime/NKGraph (2 pages .md, 1 commentaire Doxygen dans NkGraphDocument.h, 1 inclusion interne dans NkGraphGroup.h et 3 bancs dans tests/) et 4 sont hors du dossier.
+
+Hors du dossier : 4
+Dont du code : 4
+Ceux qui l'emploient : 3
+
+Detail des 4 fichiers hors de Kernel/Runtime/NKGraph :
+- Applications/NKEditMeshHarness/src/main.cpp (ligne 42) : code, banc d'essai (en-tete : "NKEditMeshHarness - harnais de NON-REGRESSION de NkEditMesh"). Emploie le plan : declare NkEvalPlan (9 variables) et appelle BuildPlan (9 appels, lignes 2159, 2210, 2241, 2253, 2263, 2285, 2333, 2334, 2398).
+- Applications/NkMatGraphCheck/src/main.cpp (ligne 207) : code, banc d'essai (en-tete : "NkMatGraphCheck - banc CONSOLE du graphe de materiaux"). Emploie le plan : declare NkEvalPlan (3 variables) et appelle BuildPlan (3 appels, lignes 6410, 6459, 6761).
+- Docs/exemples/Runtime/NKGraph/document_et_plan.cpp (ligne 7) : code, exemple de documentation compile et verifie automatiquement contre document_et_plan.attendu a chaque construction de la documentation (pas une bibliotheque ni un outil consommateur). Emploie le plan : declare NkEvalPlan (ligne 57) et appelle BuildPlan (1 appel, ligne 58).
+- Kernel/Runtime/NKRenderer/src/NKRenderer/Materials/Graph/NkMatGraphTypes.h (ligne 48) : code, bibliotheque (en-tete : "COUCHE 3 pour les materiaux", en-tete pur dans NKRenderer). N'emploie pas le plan : 0 appel a BuildPlan, 0 NkEvalPlan (une seule mention de NkGraphDocument en commentaire ligne 1802). Ce qu'il prend dans l'en-tete : uniquement les trois constantes de grammaire des groupes NK_NODE_GROUP_IN (ligne 1831), NK_NODE_GROUP_OUT (ligne 1832) et NK_NODE_INSTANCE (ligne 1834) dans NkMatRegisterGroup.
+
+La commande de la definition : git grep -n -w BuildPlan
+
+Classement des 42 lignes trouvees par git grep -n -w BuildPlan (l'option -w ecarte les 5 lignes de NkBuildPlaneData dans NKRenderer/Mesh, qui concernent une geometrie de plan 3D) :
+- Applications/NKEditMeshHarness/src/main.cpp : 9 appels dans un banc d'essai (lignes 2159, 2210, 2241, 2253, 2263, 2285, 2333, 2334, 2398).
+- Applications/NkMatGraphCheck/src/main.cpp : 3 appels dans un banc d'essai (lignes 6410, 6459, 6761) et 2 commentaires (lignes 6436, 6759).
+- Docs/exemples/Runtime/NKGraph/document_et_plan.cpp : 1 appel dans un exemple de documentation verifie (ligne 58).
+- Docs/reference/fr/NKGraph/NkGraphDocument.md : 2 mentions de documentation (lignes 34, 83).
+- Docs/traductions/en/NKGraph.json : 3 mentions de documentation traduite (lignes 20, 30, 112).
+- Kernel/Runtime/NKGraph/CATALOGUE_NOEUDS.md : 1 mention de documentation (ligne 191).
+- Kernel/Runtime/NKGraph/ROADMAP.md : 1 mention de documentation (ligne 215).
+- Kernel/Runtime/NKGraph/SPECIFICATION_VISUELLE.md : 2 mentions de documentation (lignes 1189, 2361).
+- Kernel/Runtime/NKGraph/src/NKGraph/NkGraphDocument.h : 3 commentaires Doxygen (lignes 102, 191, 208) et 1 declaration sans corps (ligne 215).
+- Kernel/Runtime/NKGraph/src/NKGraph/NkGraphDocument.inl : 1 definition avec corps entre accolades (ligne 382 : inline NkPlanError NkGraphDocument::BuildPlan(NkEvalPlan &out) const {).
+- Kernel/Runtime/NKGraph/src/NKGraph/NkGraphGroup.inl : 1 commentaire (ligne 117).
+- Kernel/Runtime/NKGraph/tests/measure_groups.cpp : 4 appels dans un banc d'essai interne (lignes 141, 172, 189, 205) et 4 textes affiches par printf (lignes 142, 173, 190, 206).
+- Kernel/Runtime/NKGraph/tests/mesure_groupes.sortie.txt : 4 lignes de texte de sortie attendue d'un banc (lignes 27, 36, 41, 45).
+
+La definition : Kernel/Runtime/NKGraph/src/NKGraph/NkGraphDocument.inl:382
+Appels hors des bancs : 0
+(Les 17 appels du depot sont tous dans des programmes de verification : 9 dans NKEditMeshHarness, 3 dans NkMatGraphCheck, 4 dans Kernel/Runtime/NKGraph/tests/measure_groups.cpp, et 1 dans l'exemple verifie de la documentation Docs/exemples/Runtime/NKGraph/document_et_plan.cpp ; 0 appel dans une bibliotheque ou une application consommatrice.)
+
+Mon verdict : SANS_CONSOMMATEUR car la seule bibliotheque hors de Kernel/Runtime/NKGraph qui inclut NkGraphDocument.h (NkMatGraphTypes.h) ne prend que trois constantes de grammaire des groupes sans employer NkEvalPlan ni appeler BuildPlan, et tous les appels a BuildPlan du depot vivent uniquement dans des bancs d'essai ou dans l'exemple verifie de la documentation.

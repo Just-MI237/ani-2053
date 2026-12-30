@@ -1,0 +1,11 @@
+NkRef : une planche pour rassembler et observer vos images de reference.
+1. Double-cliquez sur l'icone NkRef pour ouvrir une planche vide.
+2. Glissez vos images depuis votre ordinateur sur la planche, ou appuyez sur Ctrl+V pour coller une image copiee.
+3. Tournez la molette de la souris pour vous rapprocher ou vous eloigner a l'endroit ou vous pointez.
+4. Maintenez la barre Espace enfoncee et glissez la souris pour deplacer toute la planche.
+5. Cliquez sur une image puis glissez-la pour la deplacer, tirez un coin pour changer sa taille, ou tournez le rond au-dessus pour la pivoter.
+6. Appuyez sur la touche D puis glissez la souris pour dessiner une note ou un repere en couleur sur la planche.
+7. Cliquez sur une image et appuyez sur Suppr pour la retirer de la planche.
+8. Appuyez sur Ctrl+P pour ranger automatiquement toutes les images cote a cote.
+9. Appuyez sur Ctrl+S pour enregistrer votre planche et la retrouver plus tard, ou sur Ctrl+O pour en rouvrir une autre.
+10. Faites un clic droit sur la planche pour ouvrir le menu et trouver tous les autres gestes et reglages.
