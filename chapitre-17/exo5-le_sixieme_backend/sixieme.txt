@@ -1,0 +1,28 @@
+commit : 6daf64e8f
+
+La technologie : WebGPU (NkGraphicsApi::NK_GraphicsApi_WebGPU).
+Dans Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Core/NkRenderer2DFactory.cpp, les technologies qui disposent deja d'un moteur de rendu 2D sont Software (NkSoftwareRenderer2D), OpenGL / OpenGL ES / WebGL (NkOpenGLRenderer2D), Vulkan (NkVulkanRenderer2D), DirectX 11 (NkDX11Renderer2D), DirectX 12 (NkDX12Renderer2D) et Metal (NkMetalRenderer2D, ajoute le 2026-09-30).
+Parmi les valeurs declarees dans NkGraphicsApi (Kernel/Foundation/NKPlatform/src/NKPlatform/NkCGXDetect.h), WebGPU (NK_GraphicsApi_WebGPU), WebGL2, Gnm et Nvn n'ont aucun moteur de rendu 2D dans la fabrique. Le squelette vise WebGPU (NkWebGPURenderer2D).
+
+Mon estimation : 12 fichiers.
+Avant de mesurer, j'estimais qu'ajouter un backend 2D toucherait environ 12 fichiers : 2 fichiers propres (.h et .cpp) pour le moteur 2D, la fabrique de rendu 2D, l'interface et la facade, les tables de ressources (textures, shaders, cibles hors ecran), les fichiers de description/detection d'API et le fichier de construction NKCanvas.jenga.
+
+La commande : git grep -l NkDX12Renderer2D -- "*.h" "*.cpp" "*.jenga"
+
+Le modele touche : 7
+
+A creer :
+- Kernel/Runtime/NKCanvas/src/NKCanvas/Backend/WebGPU/NkWebGPURenderer2D.h (equivalent de Backend/DirectX/NkDX12Renderer2D.h : declaration de la classe du moteur 2D).
+- Kernel/Runtime/NKCanvas/src/NKCanvas/Backend/WebGPU/NkWebGPURenderer2D.cpp (equivalent de Backend/DirectX/NkDX12Renderer2D.cpp : initialisation, soumission des lots et enregistrement des rappels de ressources).
+
+A modifier :
+- Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Core/NkRenderer2DFactory.cpp : code partage a modifier (inclure l'en-tete du backend, ajouter le cas NK_GraphicsApi_WebGPU dans Create() et IsApiSupported()).
+- Kernel/Runtime/NKCanvas/NKCanvas.jenga : fichier de construction a modifier pour declarer les bibliotheques et definitions de compilation WebGPU selon la plateforme (le grep y trouve NkDX12Renderer2D dans un commentaire ligne 124 sur d3dcompiler, mais le fichier reste indispensable pour integrer un nouveau backend au build).
+- Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Resources/NkTexture.cpp : le grep y trouve uniquement une declaration anticipee inutilisee (ligne 412 : void NkTexture_RegisterDX12Backend();), jamais appelee car l'enregistrement passe par NkTexture_RegisterBackend() dans Initialize() ; pas indispensable pour que le nouveau backend fonctionne, mais a garder coherent ou a nettoyer.
+- Fichiers qui ne citent le modele qu'en commentaire (non requis pour compiler ni executer, a mettre a jour seulement pour garder la documentation exacte) :
+  * Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Core/NkIRenderer2D.h (ligne 19, liste des implementations dans le bloc Doxygen).
+  * Kernel/Runtime/NKCanvas/src/NKCanvas/Renderer/Core/NkRenderer2D.h (ligne 20, schema ASCII de la hierarchie dans le bloc Doxygen).
+
+L'ecart : 5 fichiers de moins que mon estimation (7 mesures contre 12 estimes, et seulement 2 fichiers a creer plus 2 fichiers partages reellement necessaires au fonctionnement et au build : NkRenderer2DFactory.cpp et NKCanvas.jenga).
+Cet ecart s'explique par l'architecture de NKCanvas : le motif Strategie (interface NkIRenderer2D + base commune NkBatchRenderer2D qui factorise tout le regroupement des primitives), la Fabrique centrale (NkRenderer2DFactory) et les tables dynamiques de rappels de NkTexture, NkShader et NkRenderTexture isolent presque tout le backend dans ses propres fichiers.
+En revanche, cette mesure ne porte que sur le moteur de rendu 2D (NkDX12Renderer2D). Comme WebGPU n'a pas encore de contexte NkIGraphicsContext dans NKCanvas (contrairement a Metal avant le 2026-09-30), un branchement complet de bout en bout exigerait aussi des ajouts cote contexte (NkWebGPUContext.h/.cpp, NkContextFactory.cpp, NkGraphicsApi.h et NkContextDesc.h), en dehors du perimetre du seul moteur 2D.

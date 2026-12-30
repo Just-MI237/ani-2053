@@ -1,0 +1,13 @@
+commit : 6daf64e8f
+Le fichier : Kernel/Runtime/NKWindow/src/NKWindow/Core/NkWindow.h
+La commande : git log --follow --oneline -- Kernel/Runtime/NKWindow/src/NKWindow/Core/NkWindow.h
+Sans --follow : 29
+Avec --follow : 35
+
+Moment 1 : 158608ef5 (2026-03-21, alors sous Modules/Runtime/NKWindow/src/NKWindow/Core/NkWindow.h). Ajout de `#include "NKMath/NKMath.h"`. Alors que le message du commit ne parle que de corrections sur les backends de rendu (`bug fix vulkan opengl dx11 current bug software and dx12`), la difference montre que `GetSize`, `GetPosition`, `GetDisplaySize` et `GetDisplayPosition` passent de `NkVec2u` non qualifie a `math::NkVec2u`, `GetDpiScale` passe de `float` a `float32`, et trois surcharges inline prenant `const math::NkVec2u&` (`SetSize`, `SetPosition`, `SetMousePosition`) entrent dans la classe : cet ajout relie directement la facade de fenetre au module `NKMath`.
+
+Moment 2 : 91b0d1aa0 (2026-03-26, encore sous Modules/Runtime/NKWindow/src/NKWindow/Core/NkWindow.h). Remplacement de l'inclusion locale `#include "NkWindowId.h"` par `#include "NKEvent/NkWindowId.h"`. Le message ne dit que `bug fix`, mais l'inspection du commit revele le deplacement exact (R100) de `NkWindowId.h` depuis `NKWindow/Core/` vers `NKEvent/` : `NkWindow.h` perd son autonomie initiale vis-a-vis des identifiants de fenetre et depend pour la premiere fois du module `NKEvent`.
+
+Moment 3 : f36e38789 (2026-05-29, apres le deplacement du fichier de `Modules/` vers `Kernel/` au commit dc605e249 du 2026-05-05). Remplacement de `#include "NkSafeArea.h"` par `#include "NKEvent/NkSafeArea.h"` et ajout de trois nouvelles inclusions : `#include "NKEvent/NkSystemEvent.h"`, `#include "NKContainers/Sequential/NkVector.h"` et `#include "NKWindow/Platform/HarmonyOS/NkHarmonyWindow.h"`. La difference montre trois causes concretes : `NkSafeArea.h` quitte `NKWindow/Core/` pour `NKEvent/`, l'ajout de l'API multi-ecrans (`EnumerateMonitors`, `GetCurrentMonitor`, `GetMonitorCount`) impose `NkDisplayInfo` et `NkVector`, et l'arrivee d'HarmonyOS ajoute une nouvelle branche conditionnelle de plateforme.
+
+Sa forme actuelle : `Kernel/Runtime/NKWindow/src/NKWindow/Core/NkWindow.h` est une facade de fenetre multi-plateformes au carrefour de `NKMath`, `NKEvent` (trois en-tetes), `NKContainers`, `NKPlatform` et douze dorsaux de fenetrage (treize branches conditionnelles avec le repli Noop). Son histoire de migrations successives reste meme visible dans ses strates : l'en-tete conserve `#include <string>` (ligne 37) bien que `std::string` ait ete remplace par `NkString` des le commit 13d7dede3 et n'apparaisse plus nulle part dans le fichier.

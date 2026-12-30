@@ -1,0 +1,38 @@
+1. NkRefView aller-retour PixelToWorld puis WorldToPixel : OK
+2. NkRefView WorldToPixel du centre tombe au milieu du viewport : OK
+3. NkRefView PanByPixels deplace le centre en sens inverse divise par zoom : OK
+4. NkRefView ZoomAtPixel immobilise le point monde sous le curseur : OK
+5. NkRefView ZoomAtPixel borne le zoom inferieur a kZoomMin : OK
+6. NkRefView Reset remet center a (0,0) et zoom a 1 : OK
+7. NkRefView GridSpacing retourne une puissance de 2 atteignant minPixels : OK
+8. NkRefView GridSpacing est minimal (moitie sous minPixels) : OK
+9. NkRefView ZoomAtPixel aller-retour restaure zoom et centre : OK
+10. NkRefBoard AddItem attribue des identifiants croissants et conserve les champs : OK
+11. NkRefBoard HalfSize applique l'echelle uniforme aux dimensions : OK
+12. NkRefBoard WorldToLocal inverse une rotation de 90 degres : OK
+13. NkRefBoard Contains distingue interieur et exterieur sur un item tourne de 45 degres : OK
+14. NkRefBoard Corners est coherent avec WorldToLocal dans l'ordre HG/HD/BD/BG : OK
+15. NkRefBoard HitTest renvoie l'item le plus haut puis -1 hors zone : OK
+16. NkRefBoard Select non additif remplace la selection et met a jour active : OK
+17. NkRefBoard Select additif conserve la selection precedente et deplace active : OK
+18. NkRefBoard ClearSelection efface la selection et remet active a -1 : OK
+19. NkRefBoard SelectInRect gere les coins inverses et le critere d'intersection : OK
+20. NkRefBoard MoveSelected ne deplace que les items selectionnes : OK
+21. NkRefBoard MirrorSelected bascule X/Y sans alterer Contains : OK
+22. NkRefBoard RaiseActive echange l'item actif et refuse les depassements : OK
+23. NkRefBoard Pack elimine les chevauchements et recentre le bloc sur le centroide : OK
+24. NkRefBoard BeginStroke et AppendStrokePoint construisent une polyligne : OK
+25. NkRefBoard UndoStroke depile le dernier trait et ClearStrokes vide tout : OK
+26. NkRefSerialize deterministe : deux ecritures donnent des octets identiques : OK
+27. NkRefSerialize ecrit le nombre magique NKRF et la version 1 en little-endian : OK
+28. NkRefFile aller-retour conserve la vue et le theme sombre : OK
+29. NkRefFile aller-retour conserve les items, miroirs et octets d'image embarques : OK
+30. NkRefFile aller-retour conserve les traits de crayon et leurs points : OK
+31. NkRefDeserialize rejette un mauvais nombre magique et une mauvaise version : OK
+32. NkRefDeserialize rejette un tampon tronque dans l'en-tete ou le corps : OK
+33. NkRefView ZoomAtPixel borne le zoom superieur a kZoomMax : OK
+34. NkRefView GridSpacing divise par 2 sous 1.0 a fort zoom : OK
+35. NkRefBoard AppendStrokePoint ignore les micro-mouvements sous minDist : OK
+36. NkRefFile aller-retour conserve showGrid a faux (grille masquee) : OK
+37. NkRefBoard RemoveSelected retire les selectionnes, renvoie les indices croissants et reinitialise active : OK
+TOUS LES TESTS PASSENT

@@ -1,0 +1,26 @@
+commit : 6daf64e8f
+
+Sabotage 1 : Applications/NkRef/src/NkRef/NkRefView.h ligne 47, remplace `center.x -= dxPixels / zoom;` par `center.x += dxPixels / zoom;` (inverse le sens du panoramique horizontal) : ATTRAPE (echec du test 3).
+Sabotage 2 : Applications/NkRef/src/NkRef/NkRefView.h ligne 61, remplace `z = kZoomMax;` par `z = kZoomMax * 2.0f;` (double la borne superieure de zoom) : RATE (la suite initiale de 32 tests ne verifiait que kZoomMin).
+Sabotage 3 : Applications/NkRef/src/NkRef/NkRefView.h ligne 63, remplace `center.x = anchor.x - (pixel.x - viewport.x * 0.5f) / zoom;` par `center.x = anchor.x;` (casse le maintien du point d'ancrage sous le curseur) : ATTRAPE (echec des tests 4 et 9).
+Sabotage 4 : Applications/NkRef/src/NkRef/NkRefView.h ligne 81, remplace `while (s * 0.5f * zoom >= minPixels)` par `while (false)` (supprime la division par deux de l'espacement de grille a fort zoom) : RATE (le test 8 initial utilisait zoom=8 et minPixels=16, ce qui restait dans la premiere boucle sans jamais entrer dans la seconde).
+Sabotage 5 : Applications/NkRef/src/NkRef/NkRefBoard.h ligne 85, remplace `const float32 rad = -it.rotationDeg * (nkentseu::math::NK_PI_F / 180.0f);` par `const float32 rad = it.rotationDeg * (nkentseu::math::NK_PI_F / 180.0f);` (inverse le signe de la rotation dans WorldToLocal) : ATTRAPE (echec des tests 12, 13 et 14).
+Sabotage 6 : Applications/NkRef/src/NkRef/NkRefBoard.h ligne 113, remplace `for (int32 i = (int32)items.Size() - 1; i >= 0; --i) {` par `for (int32 i = 0; i < (int32)items.Size(); ++i) {` (parcourt HitTest du bas vers le haut au lieu du dessus vers le dessous) : ATTRAPE (echec du test 15).
+Sabotage 7 : Applications/NkRef/src/NkRef/NkRefBoard.h ligne 353, remplace `if (dx * dx + dy * dy < minDist * minDist)` par `if (false)` (desactive le filtrage des micro-mouvements dans AppendStrokePoint) : RATE (le test 24 initial n'ajoutait que des points espaces de plus de minDist).
+Sabotage 8 : Applications/NkRef/src/NkRef/NkRefFile.h ligne 113, remplace `PutU8(out, showGrid ? 0 : 1);` par `PutU8(out, 0);` (n'enregistre jamais l'etat grille masquee) : RATE (les tests 26 a 30 initiaux serialisaient tous avec showGrid=true).
+Sabotage 9 : Applications/NkRef/src/NkRef/NkRefFile.h ligne 124, remplace `PutU8(out, it.mirrorX ? 1 : 0);` par `PutU8(out, 0);` (oublie l'indicateur mirrorX a la serialisation) : ATTRAPE (echec du test 29).
+Sabotage 10 : Applications/NkRef/src/NkRef/NkRefFile.h ligne 167, remplace `if (!r.ok || version != 1u)` par `if (!r.ok || version == 0u)` (laisse passer une version de format differente de 1) : ATTRAPE (echec du test 31).
+
+Les tests ajoutes :
+- Test 33 (contre le sabotage 2) : verifie que ZoomAtPixel plafonne zoom a NkRefView::kZoomMax (64.0f) avec un facteur 1000.0f. Rejeu du sabotage 2 apres ajout : ATTRAPE (echec du test 33).
+- Test 34 (contre le sabotage 4) : appelle GridSpacing(16.0f) a zoom=32.0f pour forcer la division par deux sous 1.0 (attend s=0.5f). Rejeu du sabotage 4 apres ajout : ATTRAPE (echec du test 34).
+- Test 35 (contre le sabotage 7) : verifie qu'AppendStrokePoint ignore les points situes a une distance strictement inferieure a minDist et conserve le point suivant au-dela. Rejeu du sabotage 7 apres ajout : ATTRAPE (echec du test 35).
+- Test 36 (contre le sabotage 8) : serialise avec showGrid=false puis verifie que NkRefDeserialize restitue outShowGrid a faux. Rejeu du sabotage 8 apres ajout : ATTRAPE (echec du test 36).
+- Test 37 (completude de NkRefBoard) : verifie RemoveSelected (retrait des items selectionnes, indices renvoyes dans l'ordre croissant et remise a -1 de active).
+Apres ces ajouts, les 10 sabotages rejoues un par un sur la suite de 37 tests sont tous ATTRAPE (10/10).
+
+Ce que la suite ne prouve pas :
+- La glue graphique et evenementielle de Applications/NkRef/src/NkRef/main.cpp (ouverture de fenetre, souris, clavier, rendu des textures et du crayon sur GPU).
+- Les lectures et ecritures reelles sur disque (permissions, chemins invalides, disques pleins) ainsi que le decodage PNG/JPEG des octets embarques.
+- Les cas degeneres a grande echelle ou valeurs extremes : entrees NaN/Inf, depassement des limites nItems > 100000 ou nStrokes > 1000000, ou portabilite sur architecture big-endian.
+- La stabilite de Pack sur des sous-selections partielles de plus de deux items ou avec des rotations arbitraires combinees a des echelles tres disparates.
